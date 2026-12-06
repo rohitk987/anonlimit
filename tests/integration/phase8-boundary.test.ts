@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ApiEnv } from "@anonlimit/config/server";
 import { publicErrorSchema } from "@anonlimit/contracts";
-import { createSimulatedBoundaryProbeAdapter } from "@anonlimit/crypto/audit";
-import { createSimulatedIssuer } from "@anonlimit/crypto/issuer";
+import { createBoundaryProbeAdapter } from "@anonlimit/crypto/audit";
+import { createBlindRsaIssuer } from "@anonlimit/crypto/issuer";
 import {
+  createBlindRsaVerifier,
   createLookupProtection,
-  createSimulatedVerifier,
   sha256Hex,
 } from "@anonlimit/crypto/verifier";
 import { seedDefaultPolicy } from "@anonlimit/db/seed";
@@ -19,9 +19,10 @@ import {
 import { startPhase3Postgres, type Phase3Postgres } from "../helpers/phase3-postgres.js";
 import {
   createPhase3Presentation,
+  obtainPhase3Credential,
   PHASE3_ACTION,
   PHASE3_ACTION_KEY,
-  PHASE3_ISSUER_SECRET,
+  PHASE3_ISSUER_KEY,
   PHASE3_LEDGER_KEY,
   PHASE3_POLICY,
 } from "../helpers/phase3-protocol.js";
@@ -41,12 +42,16 @@ describe("Phase 8 real demo boundary probe", () => {
     repository = createVerifierDatabase(database.connectionStringFor("verifier_api"));
     const cryptoOptions = {
       issuerKeyId: PHASE3_POLICY.issuerKeyId,
-      issuerSecret: PHASE3_ISSUER_SECRET,
+      privateKey: PHASE3_ISSUER_KEY,
     };
+    const issuer = createBlindRsaIssuer(cryptoOptions);
     protocol = createProtocolService({
       repository,
-      issuer: createSimulatedIssuer(cryptoOptions),
-      verifier: createSimulatedVerifier({ ...cryptoOptions, demoMode: true }),
+      issuer,
+      verifier: createBlindRsaVerifier({
+        publicParameters: issuer.publicParameters,
+        demoMode: true,
+      }),
       lookupProtection: createLookupProtection({
         ledgerKey: PHASE3_LEDGER_KEY,
         actionKey: PHASE3_ACTION_KEY,
@@ -64,9 +69,9 @@ describe("Phase 8 real demo boundary probe", () => {
       actionServiceToken: "44".repeat(32),
       verifierLedgerHmacKey: PHASE3_LEDGER_KEY,
       verifierActionHmacKey: PHASE3_ACTION_KEY,
-      opaqueCryptoProvider: "simulated",
+      opaqueCryptoProvider: "rsa-pbssa",
       issuerKeyId: PHASE3_POLICY.issuerKeyId,
-      issuerPrivateKeyPath: "/test/issuer.key",
+      issuerPrivateKeyPath: "/test/issuer-private.jwk",
       issuerPublicParametersPath: "/test/issuer-public.json",
     };
     app = createApp(
@@ -80,7 +85,7 @@ describe("Phase 8 real demo boundary probe", () => {
       createDemoBoundaryController({
         repository,
         protocol,
-        probeAdapter: createSimulatedBoundaryProbeAdapter({ ...cryptoOptions, demoMode: true }),
+        probeAdapter: createBoundaryProbeAdapter({ ...cryptoOptions, demoMode: true }),
         policyId: PHASE3_POLICY.id,
         policyVersion: PHASE3_POLICY.version,
       })
@@ -96,14 +101,20 @@ describe("Phase 8 real demo boundary probe", () => {
   it("rejects an authenticated fourth-slot proof after three uses without consuming a challenge or creating a use, outbox item, action, or receipt", async () => {
     if (!database || !protocol || !app) throw new Error("TEST_UNAVAILABLE");
     const traceId = "80000000-0000-4000-8000-000000000001";
-    const { body: issuance } = await protocol.issueCredential(
-      {
-        protocolVersion: "AnonLimit/v1",
-        policyId: PHASE3_POLICY.id,
-        policyVersion: PHASE3_POLICY.version,
+    const service = protocol;
+    const { credential, issuance } = await obtainPhase3Credential({
+      async parameters() {
+        return (
+          await service.getIssuerParameters({
+            id: PHASE3_POLICY.id,
+            version: String(PHASE3_POLICY.version),
+          })
+        ).body;
       },
-      traceId
-    );
+      async issue(request) {
+        return (await service.issueCredential(request, traceId)).body;
+      },
+    });
     for (let hiddenSlot = 0; hiddenSlot < 3; hiddenSlot += 1) {
       const operationId = `80000000-0000-4000-8000-${(hiddenSlot + 2).toString().padStart(12, "0")}`;
       const { body: challenge } = await protocol.createChallenge({
@@ -115,7 +126,7 @@ describe("Phase 8 real demo boundary probe", () => {
         action: PHASE3_ACTION,
       });
       const presentation = await createPhase3Presentation({
-        credential: issuance.credential,
+        credential,
         challenge,
         operationId,
         hiddenSlot,

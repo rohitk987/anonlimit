@@ -175,7 +175,7 @@ export function InsightsPanel({ report, status }: InsightsState) {
             <time dateTime={report.generatedAt}>
               {new Date(report.generatedAt).toLocaleTimeString()}
             </time>
-            , rules v1. Cryptographic unlinkability is simulated.
+            , rules v1. Unlinkability rests on blind-signed tokens.
           </p>
         </>
       )}

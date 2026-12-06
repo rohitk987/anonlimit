@@ -4,21 +4,19 @@ import {
   challengeResponseSchema,
   demoFaultResponseSchema,
   demoResetResponseSchema,
-  issuanceResponseSchema,
   policySchema,
   publicErrorSchema,
   useResultSchema,
   useStatusResponseSchema,
   type ChallengeResponse,
-  type IssuanceResponse,
   type Presentation,
 } from "@anonlimit/contracts";
-import { createSimulatedBoundTestAdapter } from "@anonlimit/crypto/audit";
-import { createSimulatedHolder } from "@anonlimit/crypto/holder";
-import { createSimulatedIssuer } from "@anonlimit/crypto/issuer";
+import { createBoundTestAdapter } from "@anonlimit/crypto/audit";
+import { createTokenHolder } from "@anonlimit/crypto/holder";
+import { createBlindRsaIssuer } from "@anonlimit/crypto/issuer";
 import {
+  createBlindRsaVerifier,
   createLookupProtection,
-  createSimulatedVerifier,
   sha256Hex,
 } from "@anonlimit/crypto/verifier";
 import { createActionDatabase } from "@anonlimit/db/action";
@@ -49,12 +47,19 @@ import {
 import { createSynchronizationBarrier } from "../../packages/testing/src/synchronization-barrier.js";
 import { startPhase3Postgres, type Phase3Postgres } from "../helpers/phase3-postgres.js";
 import {
+  obtainPhase3Credential,
   PHASE3_ACTION,
   PHASE3_ACTION_KEY,
-  PHASE3_ISSUER_SECRET,
+  PHASE3_ISSUER_KEY,
   PHASE3_LEDGER_KEY,
   PHASE3_POLICY,
 } from "../helpers/phase3-protocol.js";
+
+/** A wallet's finalized local credential and the demo run it was issued for. */
+interface IssuedCredential {
+  readonly credential: string;
+  readonly demoRunId: string;
+}
 
 const TOKEN = "phase6-action-token-" + "x".repeat(48);
 const SENTINEL_RUN_ID = "f0000000-0000-4000-8000-000000000001";
@@ -80,9 +85,9 @@ function apiConfig(databaseUrl: string, demoMode = true): ApiEnv {
     actionServiceToken: TOKEN,
     verifierLedgerHmacKey: PHASE3_LEDGER_KEY,
     verifierActionHmacKey: PHASE3_ACTION_KEY,
-    opaqueCryptoProvider: "simulated",
+    opaqueCryptoProvider: "rsa-pbssa",
     issuerKeyId: PHASE3_POLICY.issuerKeyId,
-    issuerPrivateKeyPath: "/phase6-test/issuer.key",
+    issuerPrivateKeyPath: "/phase6-test/issuer-private.jwk",
     issuerPublicParametersPath: "/phase6-test/issuer-public.json",
   };
 }
@@ -123,7 +128,7 @@ describe.sequential("Phase 6 reusable headless golden scenario", () => {
   let actionUrl = "";
   let apiUrl = "";
   let now = 0;
-  let driver: GoldenScenarioDriver<IssuanceResponse, ScenarioPresentation> | undefined;
+  let driver: GoldenScenarioDriver<IssuedCredential, ScenarioPresentation> | undefined;
 
   beforeAll(async () => {
     database = await startPhase3Postgres();
@@ -181,18 +186,16 @@ describe.sequential("Phase 6 reusable headless golden scenario", () => {
     repository = createVerifierDatabase(database.connectionStringFor("verifier_api"));
     workerDatabase = createWorkerDatabase(database.connectionStringFor("verifier_worker"));
     const nextUuid = deterministicUuids();
-    const issuer = createSimulatedIssuer({
+    const issuer = createBlindRsaIssuer({
       issuerKeyId: PHASE3_POLICY.issuerKeyId,
-      issuerSecret: PHASE3_ISSUER_SECRET,
+      privateKey: PHASE3_ISSUER_KEY,
       now: () => now,
-      randomBytes: deterministicBytes(0x61_05_20_26),
     });
     const protocol = createProtocolService({
       repository,
       issuer,
-      verifier: createSimulatedVerifier({
-        issuerKeyId: PHASE3_POLICY.issuerKeyId,
-        issuerSecret: PHASE3_ISSUER_SECRET,
+      verifier: createBlindRsaVerifier({
+        publicParameters: issuer.publicParameters,
         demoMode: true,
         now: () => now,
       }),
@@ -230,12 +233,11 @@ describe.sequential("Phase 6 reusable headless golden scenario", () => {
     );
     apiUrl = await apiApp.listen({ host: "127.0.0.1", port: 0 });
 
-    const holder = createSimulatedHolder();
-    const boundTest = createSimulatedBoundTestAdapter({
+    const holder = createTokenHolder();
+    const boundTest = createBoundTestAdapter({
       issuerKeyId: PHASE3_POLICY.issuerKeyId,
-      issuerSecret: PHASE3_ISSUER_SECRET,
+      privateKey: PHASE3_ISSUER_KEY,
       now: () => now,
-      randomBytes: deterministicBytes(0x06_00_00_03),
     });
     let currentDemoRunId = "";
 
@@ -401,19 +403,26 @@ describe.sequential("Phase 6 reusable headless golden scenario", () => {
         return { id: policy.id, version: policy.version, maxUses: policy.maxUses };
       },
       async issue(policy: GoldenPolicyReference) {
-        const response = await fetch(`${apiUrl}/v1/issuer/credentials`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            protocolVersion: "AnonLimit/v1",
-            policyId: policy.id,
-            policyVersion: policy.version,
-          }),
+        const { credential, issuance } = await obtainPhase3Credential({
+          async parameters() {
+            const response = await fetch(
+              `${apiUrl}/v1/issuer/policies/${policy.id}/versions/${policy.version}`
+            );
+            expect(response.status).toBe(200);
+            return responseJson(response);
+          },
+          async issue(request) {
+            const response = await fetch(`${apiUrl}/v1/issuer/credentials`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(request),
+            });
+            expect(response.status).toBe(200);
+            return responseJson(response);
+          },
         });
-        expect(response.status).toBe(200);
-        const issued = issuanceResponseSchema.parse(await responseJson(response));
-        expect(issued.demoRunId).toBe(currentDemoRunId);
-        return issued;
+        expect(issuance.demoRunId).toBe(currentDemoRunId);
+        return { credential, demoRunId: issuance.demoRunId };
       },
       async prepareAllowedUse(input) {
         const operationId = nextUuid();

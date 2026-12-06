@@ -12,7 +12,7 @@ Five principles guide the interface:
 2. **One signal.** Cobalt marks the next required action, the current step and focus. Nothing else competes with it.
 3. **Keep authority visible.** Browser-local slots explain holder state; the evidence band separately reports the verifier and the independent Action Simulator.
 4. **Say what happened.** Status text names acceptance, uncertainty, retry, receipt recovery, final failure and rejection. Each tone also has its own icon, so colour never carries meaning alone.
-5. **State the boundary.** The assumptions section and the footer keep the simulated-cryptography limitation in the primary experience.
+5. **State the boundary.** The assumptions section and the footer say what the cryptography does and what the demo does not claim.
 
 ## Page structure
 

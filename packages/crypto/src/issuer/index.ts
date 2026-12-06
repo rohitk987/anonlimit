@@ -1,62 +1,64 @@
 import { z } from "zod";
 import {
+  blindedHolderRequestSchema,
   issuanceResponseSchema,
   policySchema,
   uuidSchema,
-  blindedHolderRequestSchema,
-  type Policy,
   type IssuanceResponse,
+  type IssuerKey,
+  type Policy,
 } from "@anonlimit/contracts";
-import { canonicalJson, canonicalQuotaScope, computePolicyDigest } from "@anonlimit/domain";
-import {
-  encodeOpaque,
-  hex,
-  hmacSha256Hex,
-  secureRandomBytes,
-  sha256Hex,
-} from "../holder/primitives.js";
-import { walletCredentialSchema } from "../holder/envelopes.js";
-import {
-  serverCipher,
-  type IssuerPublicParameters,
-  type SimulatorOptions,
-} from "../simulated-provider/server.js";
+import { blindedRequestSchema } from "../holder/envelopes.js";
+import { decodeBytes, decodeOpaque, encodeBytes, encodeOpaque } from "../holder/primitives.js";
+import { PBRSA_ALGORITHM } from "../holder/rsa-pbssa.js";
+import { tokenMetadata, TOKEN_VERSION } from "../holder/tokens.js";
+import { createIssuerSigner } from "../provider/signer.js";
+import type { IssuerPublicParameters } from "../provider/verify.js";
 
 export interface IssuanceInput {
   policy: Policy;
   demoRunId: string;
-  /** Opaque interface placeholder; real blind issuance is not implemented by this simulator. */
-  blindedHolderRequest?: string;
+  /** The holder's blinded token messages, one per allowed use. */
+  blindedHolderRequest: string;
 }
 export interface IssuerAdapter {
   readonly publicParameters: IssuerPublicParameters;
+  /** The public key a wallet blinds against, in the issuance contract's shape. */
+  readonly issuerKey: IssuerKey;
   issueAnonymousCredential(input: IssuanceInput): Promise<IssuanceResponse>;
 }
-export interface IssuerOptions extends SimulatorOptions {
-  randomBytes?: (length: number) => Uint8Array;
+export interface IssuerOptions {
+  readonly issuerKeyId: string;
+  /** The issuer's RSA private key as a JWK over two safe primes. */
+  readonly privateKey: unknown;
+  readonly now?: () => number;
 }
 const inputSchema = z.strictObject({
   policy: policySchema,
   demoRunId: uuidSchema,
-  blindedHolderRequest: blindedHolderRequestSchema.optional(),
+  blindedHolderRequest: blindedHolderRequestSchema,
 });
 
-export function createSimulatedIssuer(options: IssuerOptions): IssuerAdapter {
-  const cipher = serverCipher(options);
-  const randomBytes = options.randomBytes ?? secureRandomBytes;
+/**
+ * Blind issuance: signs exactly `maxUses` blinded token messages under the pass's public metadata
+ * (scope, policy digest, run, bound "within"). It sees blinded values only, so it cannot recognise
+ * the tokens later, and it keeps no record of what it signed: the bound is the count it signs.
+ */
+export function createBlindRsaIssuer(options: IssuerOptions): IssuerAdapter {
+  const signer = createIssuerSigner(options);
   const now = options.now ?? Date.now;
-  const keyId = options.issuerKeyId;
-  function random(length: number): Uint8Array<ArrayBuffer> {
-    const result = randomBytes(length);
-    if (!(result instanceof Uint8Array) || result.length !== length)
-      throw new Error("ISSUANCE_FAILED");
-    return new Uint8Array(result);
-  }
+  const keyId = signer.publicParameters.issuerKeyId;
   return {
-    publicParameters: Object.freeze({ provider: "SIMULATED_CAPABILITIES_V1", issuerKeyId: keyId }),
+    publicParameters: signer.publicParameters,
+    issuerKey: Object.freeze({
+      keyId,
+      algorithm: PBRSA_ALGORITHM,
+      modulus: signer.publicParameters.modulus,
+      publicExponent: "AQAB",
+    }),
     async issueAnonymousCredential(input) {
       try {
-        const { policy, demoRunId } = inputSchema.parse(input);
+        const { policy, demoRunId, blindedHolderRequest } = inputSchema.parse(input);
         const time = now();
         if (
           policy.issuerKeyId !== keyId ||
@@ -66,57 +68,22 @@ export function createSimulatedIssuer(options: IssuerOptions): IssuerAdapter {
           time >= Date.parse(policy.validUntil)
         )
           throw new Error("ISSUANCE_FAILED");
-        // One seed determines exactly maxUses slot markers. No counter or credential registry is kept.
-        const seed = random(32);
-        try {
-          const scope = canonicalQuotaScope(policy);
-          const policyDigest = await computePolicyDigest(policy, sha256Hex);
-          const slots = [];
-          for (let slot = 0; slot < policy.maxUses; slot++) {
-            const nullifier = await hmacSha256Hex(
-              hex(seed),
-              canonicalJson({ domain: "AnonLimit/v1", scope, slot })
-            );
-            const authenticationKey = await hmacSha256Hex(
-              hex(seed),
-              canonicalJson({ domain: "AnonLimit/simulated-slot-auth/v1", scope, slot })
-            );
-            const ticket = await cipher.seal(
-              {
-                version: "simulated-capabilities/v1",
-                issuerKeyId: keyId,
-                scope,
-                policyDigest,
-                demoRunId,
-                slotIndex: slot,
-                nullifier,
-                authenticationKey,
-              },
-              random(12)
-            );
-            slots.push({ nullifier, authenticationKey, ticket });
-          }
-          const credential = encodeOpaque(
-            walletCredentialSchema.parse({
-              version: "simulated-capabilities/v1",
-              policy,
-              demoRunId,
-              slots,
-            })
-          );
-          return issuanceResponseSchema.parse({
-            protocolVersion: "AnonLimit/v1",
-            credential,
-            policy,
-            demoRunId,
-          });
-        } finally {
-          seed.fill(0);
-        }
+        const request = blindedRequestSchema.parse(decodeOpaque(blindedHolderRequest, 4096));
+        if (request.blindMessages.length !== policy.maxUses) throw new Error("ISSUANCE_FAILED");
+        const info = await tokenMetadata({ policy, demoRunId, bound: "within" });
+        const signatures = [];
+        for (const blindMessage of request.blindMessages)
+          signatures.push(encodeBytes(await signer.blindSign(decodeBytes(blindMessage), info)));
+        return issuanceResponseSchema.parse({
+          protocolVersion: "AnonLimit/v1",
+          demoRunId,
+          policy,
+          blindSignatures: encodeOpaque({ version: TOKEN_VERSION, blindSignatures: signatures }),
+        });
       } catch {
         throw new Error("ISSUANCE_FAILED");
       }
     },
   };
 }
-export type { IssuerPublicParameters } from "../simulated-provider/server.js";
+export type { IssuerPublicParameters } from "../provider/verify.js";

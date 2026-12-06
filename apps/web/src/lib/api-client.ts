@@ -7,6 +7,7 @@ import {
   insightsReportSchema,
   linkabilityReportSchema,
   issuanceResponseSchema,
+  issuerParametersResponseSchema,
   policySchema,
   useResultSchema,
   useStatusResponseSchema,
@@ -18,6 +19,7 @@ import {
   type InsightsReport,
   type LinkabilityReport,
   type IssuanceResponse,
+  type IssuerParametersResponse,
   type Policy,
   type Presentation,
   type UseResult,
@@ -26,7 +28,12 @@ import {
 
 export interface ApiClient {
   getPolicy(policyId: string, version: number): Promise<Policy>;
-  issueCredential(policyId: string, version: number): Promise<IssuanceResponse>;
+  getIssuerParameters(policyId: string, version: number): Promise<IssuerParametersResponse>;
+  issueCredential(
+    policyId: string,
+    version: number,
+    blindedHolderRequest: string
+  ): Promise<IssuanceResponse>;
   createChallenge(input: {
     policyId: string;
     policyVersion: number;
@@ -119,7 +126,14 @@ export function createApiClient(baseUrl: string): ApiClient {
         await request(`/v1/policies/${encodeURIComponent(policyId)}/versions/${version}`)
       );
     },
-    async issueCredential(policyId, version) {
+    async getIssuerParameters(policyId, version) {
+      return issuerParametersResponseSchema.parse(
+        await request(`/v1/issuer/policies/${encodeURIComponent(policyId)}/versions/${version}`, {
+          cache: "no-store",
+        })
+      );
+    },
+    async issueCredential(policyId, version, blindedHolderRequest) {
       return issuanceResponseSchema.parse(
         await request("/v1/issuer/credentials", {
           method: "POST",
@@ -127,6 +141,7 @@ export function createApiClient(baseUrl: string): ApiClient {
             protocolVersion: "AnonLimit/v1",
             policyId,
             policyVersion: version,
+            blindedHolderRequest,
           }),
         })
       );

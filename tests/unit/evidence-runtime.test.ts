@@ -149,12 +149,15 @@ function auditPresentations(data: VerifierEvidenceSnapshot): {
   };
 }
 
+/** Stands in for the issuer's 2048-bit modulus; these tests replace the audit adapter. */
+const TEST_MODULUS = "w" + "A".repeat(341);
+
 const workingAudit: AuditAdapter = {
   testLinkability: async (left, right) => ({
     ok: true,
     result:
       left.presentation.nullifier === right.presentation.nullifier ? "SAME_USE" : "UNLINKABLE",
-    basis: "SIMULATED_PROVIDER_ASSUMPTION",
+    basis: "BLIND_SIGNATURE_TOKENS",
   }),
 };
 
@@ -193,8 +196,10 @@ async function fixture(adapter: AuditAdapter = workingAudit, aiNarrator?: AiNarr
     },
     auditAdapter: adapter,
     issuerPublicParameters: {
-      provider: "SIMULATED_CAPABILITIES_V1",
+      provider: "RSAPBSSA_SHA384_V1",
       issuerKeyId: policy.issuerKeyId,
+      modulus: TEST_MODULUS,
+      publicExponent: "AQAB",
     },
     lookupProtection: {
       protectNullifier: async ({ rawNullifier }) => `hmac-sha256:${rawNullifier}`,
@@ -286,8 +291,10 @@ describe("Phase 7 evidence runtime", () => {
         }),
       },
       issuerPublicParameters: {
-        provider: "SIMULATED_CAPABILITIES_V1",
+        provider: "RSAPBSSA_SHA384_V1",
         issuerKeyId: policy.issuerKeyId,
+        modulus: TEST_MODULUS,
+        publicExponent: "AQAB",
       },
       lookupProtection: { protectNullifier: async () => "" },
       sha256Hex: async (value) => value,
@@ -447,12 +454,14 @@ describe("Phase 7 evidence runtime", () => {
             left.presentation.nullifier === right.presentation.nullifier
               ? "SAME_USE"
               : "UNLINKABLE",
-          basis: "SIMULATED_PROVIDER_ASSUMPTION",
+          basis: "BLIND_SIGNATURE_TOKENS",
         }),
       },
       issuerPublicParameters: {
-        provider: "SIMULATED_CAPABILITIES_V1",
+        provider: "RSAPBSSA_SHA384_V1",
         issuerKeyId: policy.issuerKeyId,
+        modulus: TEST_MODULUS,
+        publicExponent: "AQAB",
       },
       lookupProtection: {
         protectNullifier: async ({ rawNullifier }) =>

@@ -26,9 +26,9 @@ function apiConfig(databaseUrl: string): ApiEnv {
     actionServiceToken: TOKEN,
     verifierLedgerHmacKey: "phase7-ledger-key-" + "a".repeat(48),
     verifierActionHmacKey: "phase7-action-key-" + "b".repeat(48),
-    opaqueCryptoProvider: "simulated",
+    opaqueCryptoProvider: "rsa-pbssa",
     issuerKeyId: "demo-issuer-v1",
-    issuerPrivateKeyPath: "/phase7-test/issuer.key",
+    issuerPrivateKeyPath: "/phase7-test/issuer-private.jwk",
     issuerPublicParametersPath: "/phase7-test/issuer-public.json",
   };
 }

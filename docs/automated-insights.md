@@ -4,7 +4,7 @@ The Demo Lab automatically explains the current run and flags unusual aggregate 
 
 ## What is implemented
 
-- A deterministic summary preserves the backend's actual overall status, counts, and five key findings: bound, safe retry, over-limit rejection, identity-storage check, and simulated unlinkability. Missing evidence remains `NOT_RUN` or `INCOMPLETE`; it is never substituted with zero or a pass.
+- A deterministic summary preserves the backend's actual overall status, counts, and five key findings: bound, safe retry, over-limit rejection, identity-storage check, and token unlinkability. Missing evidence remains `NOT_RUN` or `INCOMPLETE`; it is never substituted with zero or a pass.
 - Rules flag aggregate request bursts, generic rejections, conflicting replays, repeated retries, and repeated over-limit probes. They are advisory and do not change acceptance, slots, receipts, or database records.
 - An optional OpenAI adapter explains the measured outcome and activity signals in prose. AI commentary is visibly separate from authoritative facts. It cannot call tools, block visitors, alter quotas, or run verification.
 
@@ -24,7 +24,7 @@ Verifier snapshot + independent action evidence
 
 The event analysis uses the same verifier snapshot as the measured evidence. The browser checks the run ID, cancels obsolete requests, hides results during actions/reset, and removes stale reports on failed polling. A reset cannot inherit a completed audit from the previous run. AI latency and failures do not block the existing evidence endpoint or protocol commands.
 
-The privacy count describes the existing verifier schema inspection for prohibited identity columns. It does not certify every system, log, or arbitrary stored value. The separate privacy test suite remains necessary. Unlinkability still rests on the simulated crypto contract.
+The privacy count describes the existing verifier schema inspection for prohibited identity columns. It does not certify every system, log, or arbitrary stored value. The separate privacy test suite remains necessary. Unlinkability rests on the blind-signed tokens described in the [crypto package](../packages/crypto/README.md).
 
 ## Activity rules
 

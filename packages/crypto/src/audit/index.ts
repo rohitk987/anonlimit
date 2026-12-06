@@ -1,11 +1,7 @@
+export { createTokenAuditor, type AuditAdapter, type LinkabilityResult } from "./linkability.js";
 export {
-  createSimulatedAuditor,
-  type AuditAdapter,
-  type LinkabilityResult,
-} from "./linkability.js";
-export {
-  createSimulatedBoundTestAdapter,
-  createSimulatedBoundaryProbeAdapter,
+  createBoundTestAdapter,
+  createBoundaryProbeAdapter,
   type BoundaryProbeOptions,
   type BoundTestAdapter,
   type BoundTestOptions,

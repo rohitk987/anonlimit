@@ -22,7 +22,8 @@ export interface DemoBoundaryControllerOptions {
 }
 
 /**
- * Creates an authenticated slot-L simulator probe and submits it through the ordinary verifier.
+ * Asks the issuer for one token marked beyond the pass's bound and submits it through the ordinary
+ * verifier, which must refuse it.
  * The request contains no credential, slot, proof, client-selected run, or policy. The transient
  * presentation is neither returned nor persisted here. Only the protocol verifier decides whether
  * it is rejected; an unexpected acceptance is returned truthfully for the UI/evidence to flag.

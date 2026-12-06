@@ -183,7 +183,7 @@ function App() {
   async function probeBoundary() {
     setBusy(true);
     setBoundaryRejected(false);
-    setMessage("Sending an authenticated simulator boundary probe…");
+    setMessage("Presenting a token the issuer marked beyond the bound…");
     try {
       await client.attemptFourthUse();
       setMessage("Boundary check failed: the verifier did not reject the probe.");
@@ -206,7 +206,7 @@ function App() {
 
   async function runAudit() {
     setBusy(true);
-    setMessage("Auditing accepted presentations through the opaque simulator…");
+    setMessage("Auditing accepted presentations against the issuer’s public key…");
     try {
       const audit = await auditWalletUses(client);
       setMessage(
@@ -859,7 +859,7 @@ function App() {
           <p className="site-footer__note">
             Built to make privacy understandable.
             <br />
-            Opaque crypto simulation.
+            RSA blind-signed tokens.
           </p>
         </div>
       </footer>

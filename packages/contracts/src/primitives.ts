@@ -33,6 +33,12 @@ export const blindedHolderRequestSchema = z
   .min(16)
   .max(4_096)
   .regex(/^[A-Za-z0-9_-]+$/);
+/** The issuer's blind signatures, one per blinded token message, as an opaque string. */
+export const blindSignaturesSchema = z
+  .string()
+  .min(16)
+  .max(4_096)
+  .regex(/^[A-Za-z0-9_-]+$/);
 export const policyReferenceSchema = z.strictObject({
   policyId: identifierSchema,
   policyVersion: z.number().int().min(1).max(2_147_483_647),

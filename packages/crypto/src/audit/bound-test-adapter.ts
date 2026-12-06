@@ -10,16 +10,20 @@ import {
   type Policy,
   type Presentation,
 } from "@anonlimit/contracts";
-import { canonicalJson, canonicalQuotaScope, computePolicyDigest } from "@anonlimit/domain";
+import { canonicalQuotaScope } from "@anonlimit/domain";
 import { presentationBinding, PROTOCOL_VERSION } from "../holder/context.js";
+import { encodeBytes, encodeOpaque } from "../holder/primitives.js";
+import { blind, finalize, prepareRandomize } from "../holder/rsa-pbssa.js";
 import {
-  encodeOpaque,
-  hex,
-  hmacSha256Hex,
-  secureRandomBytes,
-  sha256Hex,
-} from "../holder/primitives.js";
-import { serverCipher, type SimulatorOptions } from "../simulated-provider/server.js";
+  generateTokenKey,
+  possessionMessage,
+  signPossession,
+  tokenMessage,
+  tokenMetadata,
+  tokenNullifier,
+  TOKEN_VERSION,
+} from "../holder/tokens.js";
+import { createIssuerSigner } from "../provider/signer.js";
 
 export interface BoundTestPresentationRequest {
   policy: Policy;
@@ -30,12 +34,14 @@ export interface BoundTestPresentationRequest {
 }
 
 export interface BoundTestAdapter {
-  /** Builds the provider-authenticated boundary slot L for an explicit simulator probe. */
+  /** Presents an issuer-signed token that the issuer marked beyond the pass's bound. */
   createOutOfRangePresentation(request: BoundTestPresentationRequest): Promise<Presentation>;
 }
 
-export interface BoundTestOptions extends SimulatorOptions {
-  randomBytes?: (length: number) => Uint8Array;
+export interface BoundTestOptions {
+  readonly issuerKeyId: string;
+  readonly privateKey: unknown;
+  readonly now?: () => number;
 }
 
 export interface BoundaryProbeOptions extends BoundTestOptions {
@@ -51,69 +57,29 @@ const requestSchema = z.strictObject({
 });
 
 /**
- * Private oracle for the simulated provider, enabled only for tests and explicit demo probes.
- * It never creates a legitimate credential or adds a slot to the holder wallet.
- * The returned presentation has the ordinary public shape; the boundary slot exists only inside
- * an issuer-authenticated encrypted ticket.
+ * The demo's fourth use. A real holder has three tokens and the issuer signs no more, so a fourth
+ * presentation could only carry a forged or spent token. To show that the verifier refuses an
+ * authentic token past the bound, this probe runs the issuer's own blind signing once under the
+ * metadata `bound: "beyond"`, which ordinary issuance never uses. Enabled only for tests and the
+ * explicit demo control; it never adds a token to a holder wallet.
  */
-export function createSimulatedBoundaryProbeAdapter(
-  options: BoundaryProbeOptions
-): BoundTestAdapter {
+export function createBoundaryProbeAdapter(options: BoundaryProbeOptions): BoundTestAdapter {
   if (options.demoMode !== true) throw new Error("DEMO_DISABLED");
-  const cipher = serverCipher(options);
-  const randomBytes = options.randomBytes ?? secureRandomBytes;
+  const signer = createIssuerSigner(options);
   const now = options.now ?? Date.now;
-
-  function random(length: number): Uint8Array<ArrayBuffer> {
-    const result = randomBytes(length);
-    if (!(result instanceof Uint8Array) || result.length !== length)
-      throw new Error("PRESENTATION_REJECTED");
-    return new Uint8Array(result);
-  }
-
   return {
     async createOutOfRangePresentation(request) {
-      const seed = random(32);
       try {
         const { policy, demoRunId, operationId, action, challenge } = requestSchema.parse(request);
         const time = now();
         if (
-          policy.issuerKeyId !== options.issuerKeyId ||
+          policy.issuerKeyId !== signer.publicParameters.issuerKeyId ||
           policy.status !== "ACTIVE" ||
           !Number.isFinite(time) ||
           time < Date.parse(policy.validFrom) ||
           time >= Date.parse(policy.validUntil)
         )
           throw new Error("PRESENTATION_REJECTED");
-
-        const slotIndex = policy.maxUses;
-        const scope = canonicalQuotaScope(policy);
-        const policyDigest = await computePolicyDigest(policy, sha256Hex);
-        const nullifier = await hmacSha256Hex(
-          hex(seed),
-          canonicalJson({ domain: "AnonLimit/v1", scope, slot: slotIndex })
-        );
-        const authenticationKey = await hmacSha256Hex(
-          hex(seed),
-          canonicalJson({
-            domain: "AnonLimit/simulated-slot-auth/v1",
-            scope,
-            slot: slotIndex,
-          })
-        );
-        const ticket = await cipher.seal(
-          {
-            version: "simulated-capabilities/v1",
-            issuerKeyId: options.issuerKeyId,
-            scope,
-            policyDigest,
-            demoRunId,
-            slotIndex,
-            nullifier,
-            authenticationKey,
-          },
-          random(12)
-        );
         const binding = await presentationBinding({
           policy,
           demoRunId,
@@ -123,13 +89,23 @@ export function createSimulatedBoundaryProbeAdapter(
         });
         if (challenge.policyDigest !== binding.policyDigest)
           throw new Error("PRESENTATION_REJECTED");
-        const authenticator = await hmacSha256Hex(
-          authenticationKey,
-          canonicalJson({
-            domain: "AnonLimit/simulated-proof/v1",
-            nullifier,
-            proofContext: binding.proofContext,
-          })
+
+        const tokenKey = await generateTokenKey();
+        const { prefix, prepared } = prepareRandomize(tokenMessage(tokenKey.publicKey));
+        const info = await tokenMetadata({ policy, demoRunId, bound: "beyond" });
+        const { blindMessage, inverse } = await blind(signer.publicKey, prepared, info);
+        const signature = await finalize(
+          signer.publicKey,
+          prepared,
+          info,
+          await signer.blindSign(blindMessage, info),
+          inverse
+        );
+        const nullifier = await tokenNullifier(canonicalQuotaScope(policy), tokenKey.publicKey);
+        const proof = await signPossession(
+          tokenKey.publicKey,
+          tokenKey.secret,
+          possessionMessage(nullifier, binding.proofContext)
         );
         return presentationSchema.parse({
           protocolVersion: PROTOCOL_VERSION,
@@ -142,21 +118,22 @@ export function createSimulatedBoundaryProbeAdapter(
           action,
           nullifier,
           opaqueProof: encodeOpaque({
-            version: "simulated-capabilities/v1",
-            ticket,
-            authenticator,
+            version: TOKEN_VERSION,
+            bound: "beyond",
+            key: encodeBytes(tokenKey.publicKey),
+            prefix: encodeBytes(prefix),
+            signature: encodeBytes(signature),
+            proof: encodeBytes(proof),
           }),
         });
       } catch {
         throw new Error("PRESENTATION_REJECTED");
-      } finally {
-        seed.fill(0);
       }
     },
   };
 }
 
 /** Test-only convenience wrapper. Runtime code must use the demo-gated factory above. */
-export function createSimulatedBoundTestAdapter(options: BoundTestOptions): BoundTestAdapter {
-  return createSimulatedBoundaryProbeAdapter({ ...options, demoMode: true });
+export function createBoundTestAdapter(options: BoundTestOptions): BoundTestAdapter {
+  return createBoundaryProbeAdapter({ ...options, demoMode: true });
 }

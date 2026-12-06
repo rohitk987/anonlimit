@@ -26,7 +26,7 @@ Create a short-lived branch and keep each pull request centered on one problem. 
 
 For frontend work, follow the [AnonLimit frontend design guide](docs/frontend-design.md). The interface uses the Hallmark Cobalt system recorded in `apps/web/src/styles/`: keep its tokens, the single cobalt signal for the next action, self-hosted fonts, responsive behavior, keyboard paths, visible focus, semantic status text, and reduced-motion support intact.
 
-Do not add identity fields or credential-wide counters, persist raw proofs or nullifiers, expose private service routes, or treat browser counters as authoritative evidence. The simulated opaque crypto boundary must remain clearly labeled as a demonstration rather than production anonymity.
+Do not add identity fields or credential-wide counters, persist raw proofs or nullifiers, expose private service routes, or treat browser counters as authoritative evidence. Keep the token cryptography's limits stated where it is presented: it reproduces the draft's test vectors but has not had a production security review.
 
 ## Validate the change
 
