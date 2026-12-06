@@ -1,8 +1,8 @@
 # AnonLimit project memory
 
-Last updated: 2026-09-06 (Asia/Calcutta).
+Last updated: 2026-12-07 (Asia/Calcutta).
 Project root: repository root.
-Current milestone: **Phases 0–10 complete; G10 passed; Apple-inspired frontend and public release complete; evaluation-clarity UI pass and automated-insights extension complete.**
+Current milestone: **Phases 0–10 complete; G10 passed; public release complete; automated-insights extension complete; Hallmark (Cobalt) frontend redesign in review as PR #1.**
 Git branch: `codex/persistent-free-slots`. Earlier phase commits remain in history; check `git status` and `git log -1` for the current revision. The worktree also contains pre-existing `apps/free-slots/` and `tests/unit/free-slots-quota.test.ts` changes; keep them separate from AnonLimit insights work.
 
 This file is the project handoff for future AI sessions. [AGENTS.md](AGENTS.md) requires reading and maintaining it. Current files, Git state, and runtime checks take precedence over historical observations.
@@ -42,7 +42,7 @@ Codex is the integration owner. Responsibilities and dependencies are in [the ta
 ## Public frontend release
 
 - The public repository is `https://github.com/rohitk987/anonlimit`.
-- The frontend now follows the supplied Apple-inspired visual direction using original AnonLimit branding, a code-native conceptual pass, system typography, parchment and black surfaces, blue pill actions, responsive layouts, visible focus, and reduced-motion support.
+- The frontend was redesigned on 2026-12-07 with the Hallmark design skill on its Cobalt theme (see the redesign section below and [docs/frontend-design.md](docs/frontend-design.md)). It replaces the earlier Apple-inspired visual direction.
 - The evaluation-clarity pass keeps that visual direction while shortening the opening, stating the three-view-per-pass scope, adding a live next-action callout and nine-step evaluator route, translating controls into outcome language, and pairing the backend metrics with expected-versus-observed claim cards.
 - Stable `data-testid` hooks keep the browser rehearsal resilient while visible labels remain readable for evaluators. A plain-language result card sits alongside the technical protocol state so uncertainty, retry recovery, and fourth-view rejection are immediately understandable.
 - Protocol behavior, IndexedDB wallet behavior, backend-derived evidence, accessibility labels, and end-to-end coverage remain intact; the browser rehearsal now targets stable control test IDs while visible labels are evaluator-facing.
@@ -288,26 +288,38 @@ Checks observed for this extension:
 - The cleanup commit `53dcfbd` is published on both `main` and `codex/submission-readiness`; its author metadata uses the repository owner's GitHub noreply address for new history.
 - Existing published commit metadata uses the author identity configured when the project was developed. It is not application data or a credential, but removing it would require a history rewrite and force push; no such destructive rewrite was performed automatically.
 
+## Hallmark frontend redesign — 2026-12-07
+
+Branch `revamp/hallmark-redesign`, pull request [#1](https://github.com/rohitk987/anonlimit/pull/1). Protocol, wallet and API behavior are unchanged.
+
+- `apps/web/src/main.tsx` keeps all state and handlers; only the markup changed. The hero draws the guided run in `features/landing/run-field.tsx` (a canvas field paused off screen and still under reduced motion). `features/demo-lab/icons.tsx` replaces text glyph icons. Styles moved from `apps/web/src/style.css` (deleted) to `apps/web/src/styles/` (`tokens.css`, `base.css`, `site.css`, `lab.css`); the Hallmark stamp at the top of `site.css` records every copy change.
+- Fonts are self-hosted in `apps/web/public/fonts/` with their OFL licences: Familjen Grotesk, JetBrains Mono, and an IBM Plex Sans subset renamed "AnonLimit Text" because the licence reserves the Plex name for unmodified fonts.
+- One e2e assertion changed: the wallet panel is found by its heading instead of the removed eyebrow text "02 / HOLDER WALLET · LOCAL ONLY". The use button now reads "View article N of 3"; docs/demo-script.md and docs/getting-started.md follow.
+- One small fix: after a reload, a wallet whose last use committed shows "External action committed." instead of the empty-wallet prompt.
+- Checks observed: Hallmark sloplint against its before record went from 207 FAIL / 86 REFLEX to 0 FAIL / 0 REFLEX, keeping 5/5 links, 7/7 handlers and 22/22 test hooks. Hosted CI runs [47704031514](https://github.com/rohitk987/anonlimit/actions/runs/47704031514) (push) and 47704057448 (pull request) passed the full workflow, including `check:phase9`, the Compose stack, the boundary integration, the privacy audit and the Playwright rehearsals. Docker was not available locally, so the redesign was previewed through a local bundle with a stand-in API; the soak was not run.
+
 ## Next step
 
-Maintain the public release baseline. Future changes must rerun `pnpm check:release` and the privacy
+Merge PR #1 after review. A follow-up pull request replaces the simulated opaque provider with real
+partially blind RSA tokens. Future changes must rerun `pnpm check:release` and the privacy
 audit. The concurrency soak remains opt-in and must not be run without a new user request. AI commentary
 requires an operator-supplied server key and model; no live paid model call has been made.
 
 ## Recent milestones
 
-| Date       | Milestone                                       | Outcome                                 |
-| ---------- | ----------------------------------------------- | --------------------------------------- |
-| 2026-09-06 | Public frontend and documentation released      | Apple-inspired interface verified       |
-| 2026-09-06 | Phase 10 release and rehearsal completed        | G10 release submission passed           |
-| 2026-09-06 | Phase 9 resilience implemented                  | G9 full resilience passed               |
-| 2026-09-06 | Phase 7 evidence and privacy implemented        | G7 Evidence P0 passed; Phase 8 followed |
-| 2026-09-05 | Phase 6 bound, rejection, and reset implemented | G6 Backend P0 passed                    |
-| 2026-09-05 | Phase 5 safe retry implemented and verified     | G5 passed; Phase 6 next                 |
-| 2026-09-05 | Docker low-disk/startup incident repaired       | Engine and Compose stack healthy        |
-| 2026-09-05 | Phase 4 first complete use implemented          | G4 passed                               |
-| 2026-09-05 | Phase 3 durable acceptance implemented          | G3 passed                               |
-| 2026-09-05 | Phase 2 protocol kernel implemented             | G2 passed                               |
-| 2026-09-05 | Phase 1 runtime foundation implemented          | G1 passed                               |
-| 2026-09-05 | Memory and AI continuity instructions created   | Future sessions maintain current state  |
-| 2026-09-05 | Scope, ownership, and source alignment locked   | Eleven-phase plan established           |
+| Date       | Milestone                                       | Outcome                                  |
+| ---------- | ----------------------------------------------- | ---------------------------------------- |
+| 2026-12-07 | Hallmark (Cobalt) frontend redesign             | CI full pipeline passed; PR #1 in review |
+| 2026-09-06 | Public frontend and documentation released      | Apple-inspired interface verified        |
+| 2026-09-06 | Phase 10 release and rehearsal completed        | G10 release submission passed            |
+| 2026-09-06 | Phase 9 resilience implemented                  | G9 full resilience passed                |
+| 2026-09-06 | Phase 7 evidence and privacy implemented        | G7 Evidence P0 passed; Phase 8 followed  |
+| 2026-09-05 | Phase 6 bound, rejection, and reset implemented | G6 Backend P0 passed                     |
+| 2026-09-05 | Phase 5 safe retry implemented and verified     | G5 passed; Phase 6 next                  |
+| 2026-09-05 | Docker low-disk/startup incident repaired       | Engine and Compose stack healthy         |
+| 2026-09-05 | Phase 4 first complete use implemented          | G4 passed                                |
+| 2026-09-05 | Phase 3 durable acceptance implemented          | G3 passed                                |
+| 2026-09-05 | Phase 2 protocol kernel implemented             | G2 passed                                |
+| 2026-09-05 | Phase 1 runtime foundation implemented          | G1 passed                                |
+| 2026-09-05 | Memory and AI continuity instructions created   | Future sessions maintain current state   |
+| 2026-09-05 | Scope, ownership, and source alignment locked   | Eleven-phase plan established            |
