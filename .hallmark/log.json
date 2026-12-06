@@ -1,0 +1,29 @@
+[
+  {
+    "mode": "redesign",
+    "depth": "full",
+    "scope": "page",
+    "shape": "Evaluation lab (custom)",
+    "theme": "cobalt",
+    "axes": "light/grotesk-sans/cool",
+    "hero": "Stage",
+    "nav": "edge-aligned",
+    "footer": "statement, graphite",
+    "imagery": "the product run, drawn as traffic",
+    "photos": [],
+    "entry": "none",
+    "fingerprint": "Numbered by structure|Asymmetric spans|Hairline|Solid|Tightly cropped to the grid|None",
+    "sections": [
+      "hero stage: the run as an ASCII field",
+      "claims rows",
+      "app screen: the lab",
+      "evidence report band",
+      "boundary",
+      "statement footer"
+    ],
+    "signature": "the guided run as an ASCII field, each presentation streaming from the wallet to the verifier line",
+    "waived": [],
+    "prompt": "An evaluation lab for an anonymous three-use pass: issue, spend, recover a lost response, see a fourth use refused, read the unlinkability evidence",
+    "date": "2026-12-06"
+  }
+]

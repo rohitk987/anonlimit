@@ -1,5 +1,6 @@
 import type { AuditSummary, InsightsReport } from "@anonlimit/contracts";
 import type { InsightsState } from "./use-insights.js";
+import { StatusIcon } from "./icons.js";
 
 const findingLabels: Record<AuditSummary["findings"][number]["id"], string> = {
   boundedUse: "Three-use limit",
@@ -11,7 +12,12 @@ const findingLabels: Record<AuditSummary["findings"][number]["id"], string> = {
 
 function FindingStatus({ status }: { readonly status: AuditSummary["status"] }) {
   const labels = { PASS: "Pass", FAIL: "Fail", NOT_RUN: "Not run yet", INCOMPLETE: "Incomplete" };
-  return <span className={`status status-${status.toLowerCase()}`}>{labels[status]}</span>;
+  return (
+    <span className={`status status-${status.toLowerCase()}`}>
+      <StatusIcon value={status} />
+      {labels[status]}
+    </span>
+  );
 }
 
 function AiCommentary({ ai }: { readonly ai: InsightsReport["ai"] }) {
@@ -19,18 +25,18 @@ function AiCommentary({ ai }: { readonly ai: InsightsReport["ai"] }) {
     <section className="insights-ai" data-testid="insights-ai" aria-labelledby="insights-ai-title">
       <div className="insights-row">
         <h3 id="insights-ai-title">Optional AI explanation</h3>
-        <span className="insights-label">{ai.status}</span>
+        <code className="insights-code">{ai.status}</code>
       </div>
       {ai.status === "READY" && ai.commentary ? (
         <>
           <p>{ai.commentary.summary}</p>
           <p>{ai.commentary.abuseExplanation}</p>
-          <p className="muted">
+          <p className="insights-note">
             AI commentary is advisory. The measured findings above are authoritative.
           </p>
         </>
       ) : (
-        <p className="muted">
+        <p className="insights-note">
           {ai.status === "DISABLED"
             ? "AI narration is not configured. The automatic audit and signal checks work without it."
             : ai.status === "WAITING"
@@ -45,17 +51,14 @@ function AiCommentary({ ai }: { readonly ai: InsightsReport["ai"] }) {
 export function InsightsPanel({ report, status }: InsightsState) {
   const reportReady = status === "READY" && report !== null;
   return (
-    <section className="panel insights-panel" aria-labelledby="insights-title">
-      <div className="panel-heading">
-        <div>
-          <p className="eyebrow">AUTOMATIC ANALYSIS</p>
-          <h2 id="insights-title">Understand the evidence.</h2>
-        </div>
-        <span className="insights-label" data-testid="insights-status" aria-live="polite">
-          {status === "READY" ? "Live · updates every 5s" : status}
-        </span>
+    <section className="insights-panel" aria-labelledby="insights-title">
+      <div className="insights-panel__head">
+        <h2 id="insights-title">Understand the evidence.</h2>
+        <p className="insights-status" data-testid="insights-status" aria-live="polite">
+          {status === "READY" ? "Live · updates every 5s" : <code>{status}</code>}
+        </p>
       </div>
-      <p className="muted">
+      <p className="insights-panel__lede">
         Read-only analysis of this demo run. Findings come from backend evidence; signals flag
         activity for review and never decide whether a view is accepted.
       </p>
@@ -69,8 +72,12 @@ export function InsightsPanel({ report, status }: InsightsState) {
         </p>
       ) : (
         <>
-          <div className="insights-grid">
-            <section data-testid="insights-summary" aria-labelledby="insights-summary-title">
+          <div className="insights-grid desk">
+            <section
+              className="panel"
+              data-testid="insights-summary"
+              aria-labelledby="insights-summary-title"
+            >
               <div className="insights-row">
                 <h3 id="insights-summary-title">Automatic audit summary</h3>
                 <span data-testid="insights-summary-status">
@@ -100,7 +107,11 @@ export function InsightsPanel({ report, status }: InsightsState) {
                 </div>
               )}
             </section>
-            <section data-testid="insights-abuse" aria-labelledby="insights-abuse-title">
+            <section
+              className="panel"
+              data-testid="insights-abuse"
+              aria-labelledby="insights-abuse-title"
+            >
               <div className="insights-row">
                 <h3 id="insights-abuse-title">Aggregate abuse signals</h3>
                 <span
@@ -113,7 +124,9 @@ export function InsightsPanel({ report, status }: InsightsState) {
                       : "No activity"}
                 </span>
               </div>
-              <p className="muted">Last {report.abuse.windowSeconds} seconds · current demo run</p>
+              <p className="insights-window">
+                Last {report.abuse.windowSeconds} seconds of the current demo run
+              </p>
               <dl className="insights-counters">
                 {(
                   [
@@ -137,8 +150,8 @@ export function InsightsPanel({ report, status }: InsightsState) {
                     <li key={signal.code}>
                       <strong>{signal.code.toLowerCase().replaceAll("_", " ")}</strong>
                       <p>{signal.explanation}</p>
-                      <span className="muted">
-                        Observed {signal.observed} · review threshold {signal.threshold}
+                      <span className="insights-threshold">
+                        Observed {signal.observed}, review threshold {signal.threshold}
                       </span>
                     </li>
                   ))}
@@ -157,12 +170,12 @@ export function InsightsPanel({ report, status }: InsightsState) {
             </section>
           </div>
           <AiCommentary ai={report.ai} />
-          <p className="insights-timestamp muted">
-            Snapshot:{" "}
+          <p className="insights-timestamp">
+            Snapshot{" "}
             <time dateTime={report.generatedAt}>
               {new Date(report.generatedAt).toLocaleTimeString()}
             </time>
-            {" · "}Rules v1 · cryptographic unlinkability is simulated.
+            , rules v1. Cryptographic unlinkability is simulated.
           </p>
         </>
       )}

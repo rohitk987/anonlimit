@@ -19,7 +19,16 @@ import {
   WalletOutcomeUnknownError,
   type WalletSnapshot,
 } from "./features/wallet/wallet-service.js";
-import "./style.css";
+import { RunField, type RunFieldRow } from "./features/landing/run-field.js";
+import {
+  AlertIcon,
+  CheckIcon,
+  CrossIcon,
+  PendingIcon,
+  RetryIcon,
+} from "./features/demo-lab/icons.js";
+import "./styles/site.css";
+import "./styles/lab.css";
 
 const config = parseClientEnv(import.meta.env);
 
@@ -73,6 +82,12 @@ function App() {
           }
         } else if (wallet.operation?.state === "PENDING") {
           setMessage("A stored operation needs an exact retry.");
+        } else if (wallet.credential) {
+          setMessage(
+            wallet.operation?.state === "SUCCEEDED"
+              ? "External action committed."
+              : "Pass ready in this browser wallet."
+          );
         }
       })
       .catch(() => {
@@ -85,7 +100,7 @@ function App() {
         if (active) setConnection("API and database connected");
       })
       .catch(() => {
-        if (active) setConnection("API unavailable — check local services");
+        if (active) setConnection("API unavailable. Check local services.");
       });
     return () => {
       active = false;
@@ -445,148 +460,167 @@ function App() {
               detail: "Follow the highlighted next action, then read the backend evidence below.",
             };
 
+  const runRows = (
+    [
+      [3, "accepted"],
+      [5, "lost"],
+      [6, "retry"],
+      [7, "accepted"],
+      [8, "refused"],
+    ] as const
+  ).flatMap(([number, runTone]): RunFieldRow[] => {
+    const step = evaluationSteps[number - 1];
+    return step
+      ? [{ use: step.title, outcome: step.detail, tone: runTone, done: step.complete }]
+      : [];
+  });
+  const keyClass = (action: GuideAction) =>
+    nextAction.action === action ? "key key--primary" : "key";
+  const connectionState =
+    connection === "API and database connected"
+      ? "connected"
+      : connection.startsWith("API unavailable")
+        ? "unavailable"
+        : "checking";
+
   return (
-    <div className="shell" id="overview">
+    <div className="page" id="overview">
       <a className="skip-link" href="#controls">
         Skip to demo controls
       </a>
-      <header className="lab-header">
-        <nav className="global-nav" aria-label="Main navigation">
+      <header className="site-header">
+        <nav className="site-nav container" aria-label="Main navigation">
           <a className="brand" href="#overview" aria-label="AnonLimit home">
-            <svg className="brand-symbol" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <svg className="brand__mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M4 17 9 6h6l5 11M7 12h10" stroke="currentColor" strokeWidth="1.8" />
               <circle cx="12" cy="18" r="1.5" fill="currentColor" />
             </svg>
             AnonLimit
           </a>
-          <div className="nav-links">
-            <a href="#demo">Demo Lab</a>
-            <a href="#evidence">Evidence</a>
-            <a href="#assumptions">Assumptions</a>
-          </div>
-          <span className="nav-note">An open protocol experiment</span>
-        </nav>
-      </header>
-      <section className="intro">
-        <div className="intro-copy">
-          <p className="eyebrow">ANONLIMIT · EVALUATION DEMO</p>
-          <h1>
-            Three views.
-            <br />
-            <span>No account.</span>
-          </h1>
-          <p className="description">
-            Run one anonymous pass through its three allowed views, recover a deliberately lost
-            response, and prove that a fourth view is rejected.
-          </p>
-          <div className="hero-actions">
-            <a className="button-primary hero-button" href="#controls">
-              Start the guided run
-            </a>
-            <a className="text-link" href="#assumptions">
-              Read the boundary <span aria-hidden="true">›</span>
-            </a>
-          </div>
-          <p className="hero-footnote">
-            Scope: three uses per issued anonymous pass. The crypto layer is simulated and the
-            verifier stores no holder identity.
-          </p>
-        </div>
-        <aside className="claim-card" aria-label="What the evaluation proves">
-          <p className="eyebrow">WHAT YOU WILL PROVE</p>
-          <h2>One pass. Three checks.</h2>
-          <ul>
+          <ul className="site-nav__links">
             <li>
-              <span>01</span>
-              <span>
-                <strong>Bounded use</strong>
-                <small>Views 1, 2, and 3 succeed.</small>
-              </span>
+              <a href="#demo">Demo Lab</a>
             </li>
             <li>
-              <span>02</span>
-              <span>
-                <strong>Safe retry</strong>
-                <small>A lost response costs nothing extra.</small>
-              </span>
+              <a href="#evidence">Evidence</a>
             </li>
             <li>
-              <span>03</span>
-              <span>
-                <strong>Privacy evidence</strong>
-                <small>Distinct views stay unlinkable.</small>
-              </span>
+              <a href="#assumptions">Assumptions</a>
             </li>
           </ul>
-        </aside>
-      </section>
+          <p className="site-nav__note">An open protocol experiment</p>
+        </nav>
+      </header>
       <main>
-        <section className="demo-section" id="demo" aria-labelledby="demo-title">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">THE DEMO LAB</p>
-              <h2 id="demo-title">Try it. Retry it. See the proof.</h2>
+        <section className="hero" aria-labelledby="hero-title">
+          <div className="container hero__grid">
+            <div className="hero__copy">
+              <h1 id="hero-title">
+                Three views.
+                <br />
+                No account.
+              </h1>
+              <p className="lead">
+                One anonymous pass, three views, a lost response recovered, the fourth refused.
+              </p>
+              <div className="hero__actions">
+                <a className="key key--primary" href="#controls">
+                  Start the guided run
+                </a>
+                <a className="text-link" href="#assumptions">
+                  Read the boundary
+                </a>
+              </div>
             </div>
-            <span
-              className="connection"
-              role="status"
-              data-testid="connection"
-              data-state={
-                connection === "API and database connected"
-                  ? "connected"
-                  : connection.startsWith("API unavailable")
-                    ? "unavailable"
-                    : "checking"
-              }
-            >
-              <span className="connection-dot" aria-hidden="true" />
-              {connection}
-            </span>
+            <RunField rows={runRows} />
           </div>
-          <div className="lab-grid">
-            <div className="sidebar">
-              <section className="panel" id="controls" aria-labelledby="guide-title">
-                <p className="eyebrow">01 / GUIDED EVALUATION</p>
-                <h2 id="guide-title">Follow the proof, one step at a time.</h2>
-                <p className="muted">
+        </section>
+        <section className="claims" aria-labelledby="claims-title">
+          <div className="container claims__grid">
+            <h2 id="claims-title">One pass. Three checks.</h2>
+            <ol className="claims__list">
+              <li>
+                <h3>Bounded use</h3>
+                <p>Views 1, 2, and 3 succeed.</p>
+              </li>
+              <li>
+                <h3>Safe retry</h3>
+                <p>A lost response costs nothing extra.</p>
+              </li>
+              <li>
+                <h3>Privacy evidence</h3>
+                <p>Distinct views stay unlinkable.</p>
+              </li>
+            </ol>
+          </div>
+        </section>
+        <section className="lab" id="demo" aria-labelledby="demo-title">
+          <div className="container">
+            <div className="lab__head">
+              <h2 id="demo-title">Try it. Retry it. See the proof.</h2>
+              <p
+                className="connection"
+                role="status"
+                data-testid="connection"
+                data-state={connectionState}
+              >
+                {connectionState === "connected" ? (
+                  <CheckIcon />
+                ) : connectionState === "unavailable" ? (
+                  <CrossIcon />
+                ) : (
+                  <PendingIcon />
+                )}
+                {connection}
+              </p>
+            </div>
+            <div className="desk lab__grid">
+              <section className="panel guide" id="controls" aria-labelledby="guide-title">
+                <h3 id="guide-title">Follow the proof, one step at a time.</h3>
+                <p className="panel__lede">
                   The highlighted action is the next required step. Every result below comes from
                   the backend or the supplied privacy audit.
                 </p>
                 <div className="next-action" data-testid="next-action" aria-live="polite">
-                  <span className="next-action-label">NEXT REQUIRED ACTION</span>
-                  <strong>{nextAction.title}</strong>
+                  <p className="next-action__title">
+                    {nextAction.action === "done" ? nextAction.title : `Next: ${nextAction.title}`}
+                  </p>
                   <p>{nextAction.detail}</p>
                 </div>
-                <ol className="evaluation-steps" aria-label="Evaluation sequence">
-                  {evaluationSteps.map((step) => (
-                    <li
-                      key={step.number}
-                      data-state={
-                        step.complete
-                          ? "complete"
-                          : nextAction.step === step.number
-                            ? "current"
-                            : "upcoming"
-                      }
-                    >
-                      <span className="step-number">{step.complete ? "✓" : step.number}</span>
-                      <span>
-                        <strong>{step.title}</strong>
-                        <small>{step.detail}</small>
-                      </span>
-                    </li>
-                  ))}
+                <ol className="steps" aria-label="Evaluation sequence">
+                  {evaluationSteps.map((step) => {
+                    const state = step.complete
+                      ? "complete"
+                      : nextAction.step === step.number
+                        ? "current"
+                        : "upcoming";
+                    return (
+                      <li
+                        key={step.number}
+                        data-state={state}
+                        aria-current={state === "current" ? "step" : undefined}
+                      >
+                        <span className="steps__mark">
+                          {step.complete ? <CheckIcon /> : step.number}
+                        </span>
+                        <span className="steps__text">
+                          <strong>{step.title}</strong>
+                          <small>{step.detail}</small>
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ol>
                 {staleWallet ? (
-                  <p role="alert">
+                  <p className="guide__alert" role="alert">
                     This wallet belongs to an earlier demo run. Reset to start a consistent
                     scenario.
                   </p>
                 ) : null}
-                <div className="control-stack">
-                  <div className={`control-row ${nextAction.action === "issue" ? "is-next" : ""}`}>
+                <div className="controls">
+                  <div className="control" data-next={nextAction.action === "issue"}>
                     <button
-                      className="button-primary"
+                      className={keyClass("issue")}
                       type="button"
                       onClick={() => void issue()}
                       disabled={controlsDisabled || Boolean(credential) || unresolved}
@@ -597,9 +631,9 @@ function App() {
                     </button>
                     <p id="issue-help">Creates one pass with three hidden, one-time slots.</p>
                   </div>
-                  <div className={`control-row ${nextAction.action === "use" ? "is-next" : ""}`}>
+                  <div className="control" data-next={nextAction.action === "use"}>
                     <button
-                      className="button-primary"
+                      className={keyClass("use")}
                       type="button"
                       onClick={() => void useNext()}
                       disabled={controlsDisabled || !credential || remaining === 0 || unresolved}
@@ -607,16 +641,15 @@ function App() {
                       data-testid="use-next-slot"
                     >
                       {credential && remaining > 0
-                        ? `View next article · ${credential.policy.maxUses - remaining + 1} of ${credential.policy.maxUses}`
+                        ? `View article ${credential.policy.maxUses - remaining + 1} of ${credential.policy.maxUses}`
                         : "View next article"}
                     </button>
                     <p id="use-help">Consumes one available slot and waits for a stable receipt.</p>
                   </div>
                   {config.demoMode ? (
-                    <div
-                      className={`control-row ${nextAction.action === "fault" ? "is-next" : ""}`}
-                    >
+                    <div className="control" data-next={nextAction.action === "fault"}>
                       <button
+                        className={keyClass("fault")}
                         type="button"
                         onClick={() => void armDropAck()}
                         disabled={
@@ -636,8 +669,9 @@ function App() {
                       </p>
                     </div>
                   ) : null}
-                  <div className={`control-row ${nextAction.action === "retry" ? "is-next" : ""}`}>
+                  <div className="control" data-next={nextAction.action === "retry"}>
                     <button
+                      className={keyClass("retry")}
                       type="button"
                       onClick={() => void retryLast()}
                       disabled={controlsDisabled || !unresolved}
@@ -652,10 +686,9 @@ function App() {
                   </div>
                   {config.demoMode ? (
                     <>
-                      <div
-                        className={`control-row ${nextAction.action === "boundary" ? "is-next" : ""}`}
-                      >
+                      <div className="control" data-next={nextAction.action === "boundary"}>
                         <button
+                          className={keyClass("boundary")}
                           type="button"
                           onClick={() => void probeBoundary()}
                           disabled={
@@ -670,10 +703,9 @@ function App() {
                           Expected result: rejected with zero new uses or actions.
                         </p>
                       </div>
-                      <div
-                        className={`control-row ${nextAction.action === "audit" ? "is-next" : ""}`}
-                      >
+                      <div className="control" data-next={nextAction.action === "audit"}>
                         <button
+                          className={keyClass("audit")}
                           type="button"
                           onClick={() => void runAudit()}
                           disabled={
@@ -687,10 +719,13 @@ function App() {
                         <p id="audit-help">Compares every distinct view and its exact retry.</p>
                       </div>
                       <div
-                        className={`control-row reset-row ${nextAction.action === "reset" ? "is-next" : ""}`}
+                        className="control control--reset"
+                        data-next={nextAction.action === "reset"}
                       >
                         <button
-                          className="button-danger"
+                          className={
+                            nextAction.action === "reset" ? "key key--primary" : "key key--danger"
+                          }
                           type="button"
                           onClick={() => void resetDemo()}
                           disabled={busy}
@@ -706,39 +741,36 @@ function App() {
                     </>
                   ) : null}
                 </div>
-                <p className="control-footnote muted">
+                <p className="panel__foot">
                   Demo controls are test instruments. The evaluation pass itself is limited to one
                   issued credential and three allowed views.
                 </p>
               </section>
               <section className="panel wallet" aria-labelledby="wallet-title" aria-busy={busy}>
-                <p className="eyebrow">02 / HOLDER WALLET · LOCAL ONLY</p>
-                <h2 id="wallet-title">Your browser's private pass</h2>
-                <p className="muted">
+                <h3 id="wallet-title">Your browser’s private pass</h3>
+                <p className="panel__lede">
                   IndexedDB stores the pass, slots, and exact pending request on this browser. These
-                  local slots are not the verifier's counter.
+                  local slots are not the verifier’s counter.
                 </p>
-                <div className="wallet-slots" aria-hidden="true">
+                <div className="pass" aria-hidden="true">
                   {[0, 1, 2].map((slot) => (
                     <span
-                      className={
-                        !credential
-                          ? "wallet-slot empty"
-                          : slot < credential.nextSlot
-                            ? "wallet-slot used"
-                            : "wallet-slot"
+                      className="pass__slot"
+                      data-state={
+                        !credential ? "empty" : slot < credential.nextSlot ? "used" : "ready"
                       }
                       key={slot}
                     >
-                      {credential && slot < credential.nextSlot
-                        ? "✓"
-                        : String(slot + 1).padStart(2, "0")}
+                      {credential && slot < credential.nextSlot ? (
+                        <CheckIcon />
+                      ) : (
+                        String(slot + 1).padStart(2, "0")
+                      )}
                     </span>
                   ))}
                 </div>
                 <div className="plain-result" data-testid="plain-result">
-                  <span className="index">WHAT THIS MEANS</span>
-                  <strong>{plainResult.title}</strong>
+                  <p className="plain-result__title">{plainResult.title}</p>
                   <p>{plainResult.detail}</p>
                 </div>
                 <p
@@ -747,65 +779,88 @@ function App() {
                   data-testid="operation-status"
                   aria-live="polite"
                 >
+                  {tone === "acceptance" ? (
+                    <CheckIcon />
+                  ) : tone === "unknown" ? (
+                    <AlertIcon />
+                  ) : tone === "retry" ? (
+                    <RetryIcon />
+                  ) : tone === "rejection" ? (
+                    <CrossIcon />
+                  ) : (
+                    <PendingIcon />
+                  )}
                   {protocolState}
                 </p>
-                <div className="wallet-grid">
-                  <article>
-                    <span className="index">LOCAL SLOTS</span>
-                    <strong>{credential ? "Credential ready" : "No credential"}</strong>
-                    <p>
-                      {credential
-                        ? `${remaining} of ${credential.policy.maxUses} uses available`
-                        : "Issue a pass to create local slots."}
-                    </p>
-                  </article>
-                  <article>
-                    <span className="index">OPERATION</span>
-                    <strong>{operation?.state ?? "IDLE"}</strong>
-                    <p aria-live="polite" data-testid="command-message">
-                      {busy ? "◌ " : ""}
-                      {message}
-                    </p>
-                  </article>
-                  <article>
-                    <span className="index">LATEST RECEIPT</span>
-                    <strong>{receipt ? "COMMITTED" : "Awaiting action"}</strong>
-                    <p data-testid="wallet-receipt">
-                      {receipt ? receipt.receiptId : "A stable action receipt will appear here."}
-                    </p>
-                  </article>
-                </div>
+                <dl className="wallet-facts">
+                  <div>
+                    <dt>Local slots</dt>
+                    <dd>
+                      <strong>{credential ? "Credential ready" : "No credential"}</strong>
+                      <span>
+                        {credential
+                          ? `${remaining} of ${credential.policy.maxUses} uses available`
+                          : "Issue a pass to create local slots."}
+                      </span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Operation</dt>
+                    <dd>
+                      <strong className="machine">{operation?.state ?? "IDLE"}</strong>
+                      <span aria-live="polite" data-testid="command-message">
+                        {busy ? <span className="spinner" aria-hidden="true" /> : null}
+                        {message}
+                      </span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Latest receipt</dt>
+                    <dd>
+                      <strong>{receipt ? "COMMITTED" : "Awaiting action"}</strong>
+                      <span data-testid="wallet-receipt">
+                        {receipt ? (
+                          <code>{receipt.receiptId}</code>
+                        ) : (
+                          "A stable action receipt will appear here."
+                        )}
+                      </span>
+                    </dd>
+                  </div>
+                </dl>
               </section>
             </div>
           </div>
         </section>
-        <section className="workspace" id="evidence" aria-label="Server evidence">
-          {config.demoMode ? (
-            <>
-              <InsightsPanel {...insights} />
-              <EvidencePanels evidence={evidence} events={events} streamState={streamState} />
-            </>
-          ) : (
-            <section className="panel">
-              <h2>Demo controls disabled</h2>
-              <p>This environment exposes the holder wallet only.</p>
-            </section>
-          )}
+        <section className="evidence" id="evidence" aria-label="Server evidence">
+          <div className="container">
+            {config.demoMode ? (
+              <>
+                <InsightsPanel {...insights} />
+                <EvidencePanels evidence={evidence} events={events} streamState={streamState} />
+              </>
+            ) : (
+              <section className="panel">
+                <h2>Demo controls disabled</h2>
+                <p>This environment exposes the holder wallet only.</p>
+              </section>
+            )}
+          </div>
         </section>
       </main>
       <footer className="site-footer">
-        <div className="footer-inner">
-          <a className="footer-brand" href="#overview">
-            AnonLimit
-          </a>
-          <p>
+        <div className="container site-footer__grid">
+          <p className="site-footer__statement">
             Three uses per anonymous pass. Issuance policy determines who can obtain another pass.
           </p>
-          <span>
+          <a className="site-footer__brand" href="#overview">
+            AnonLimit
+          </a>
+          <p className="site-footer__note">
             Built to make privacy understandable.
             <br />
             Opaque crypto simulation.
-          </span>
+          </p>
         </div>
       </footer>
     </div>

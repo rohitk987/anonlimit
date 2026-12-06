@@ -1,4 +1,5 @@
 import type { EvidenceReport, ProtocolEvent } from "@anonlimit/contracts";
+import { CheckIcon, CrossIcon, RetryIcon, StatusIcon } from "./icons.js";
 
 interface EvidencePanelsProps {
   readonly evidence: EvidenceReport | null;
@@ -27,24 +28,22 @@ const eventCopy: Record<ProtocolEvent["event"], string> = {
   DEMO_RESET: "Demo run reset",
 };
 
+const statusCopy: Record<string, { readonly label: string; readonly title: string }> = {
+  PASS: { label: "Pass", title: "This measured guarantee passed." },
+  FAIL: { label: "Fail", title: "This measured guarantee failed." },
+  INCOMPLETE: {
+    label: "Needs next step",
+    title: "Complete the next guided step before treating this as a result.",
+  },
+  NOT_RUN: { label: "Not run yet", title: "This guarantee has not been tested yet." },
+};
+
 function Status({ value }: { readonly value: string }) {
-  const icon = value === "PASS" ? "✓" : value === "FAIL" ? "×" : value === "INCOMPLETE" ? "!" : "·";
-  const label =
-    value === "INCOMPLETE" ? "NEEDS NEXT STEP" : value === "NOT_RUN" ? "NOT RUN YET" : value;
+  const copy = statusCopy[value] ?? { label: value, title: value };
   return (
-    <span
-      className={`status status-${value.toLowerCase()}`}
-      title={
-        value === "PASS"
-          ? "This measured guarantee passed."
-          : value === "FAIL"
-            ? "This measured guarantee failed."
-            : value === "INCOMPLETE"
-              ? "Complete the next guided step before treating this as a result."
-              : "This guarantee has not been tested yet."
-      }
-    >
-      <span aria-hidden="true">{icon}</span> {label}
+    <span className={`status status-${value.toLowerCase()}`} title={copy.title}>
+      <StatusIcon value={value} />
+      {copy.label}
     </span>
   );
 }
@@ -59,10 +58,10 @@ function Metric({
   readonly value: number | null;
 }) {
   return (
-    <article className="metric">
-      <span className="metric-label">{label}</span>
-      <strong data-testid={id}>{value === null ? "—" : value}</strong>
-    </article>
+    <div className="metric">
+      <dt>{label}</dt>
+      <dd data-testid={id}>{value === null ? "Not measured" : value}</dd>
+    </div>
   );
 }
 
@@ -71,11 +70,11 @@ export function EvidencePanels({ evidence, events, streamState }: EvidencePanels
     return (
       <div className="evidence-panels">
         <section className="panel loading-panel" aria-live="polite">
-          <span className="spinner" aria-hidden="true">
-            ◌
-          </span>
-          <strong>Loading backend evidence</strong>
-          <p className="muted">{streamState}</p>
+          <span className="spinner" aria-hidden="true" />
+          <div>
+            <p className="loading-panel__title">Loading backend evidence</p>
+            <p className="muted">{streamState}</p>
+          </div>
         </section>
         <AssumptionsPanel />
       </div>
@@ -103,23 +102,28 @@ export function EvidencePanels({ evidence, events, streamState }: EvidencePanels
           : "wallet";
   return (
     <div className="evidence-panels">
-      <section className="panel evidence-hero" aria-labelledby="evidence-title">
-        <div className="panel-heading">
+      <section className="evidence-claims" aria-labelledby="evidence-title">
+        <div className="evidence-claims__head">
           <div>
-            <p className="eyebrow">03 / BACKEND RESULTS</p>
             <h2 id="evidence-title">Verify the three claims.</h2>
+            <p className="evidence-claims__source">
+              Live counts from verifier storage and the independent action service.{" "}
+              <span className="stream-state">{streamState}</span>
+            </p>
           </div>
           <div className="overall">
-            <span className="muted">OVERALL</span>
-            <strong data-testid="evidence-overall">
-              <Status value={evidence.overall} />
+            <p className="overall__label">Overall</p>
+            <strong
+              className="overall__value"
+              data-status={evidence.overall}
+              data-testid="evidence-overall"
+            >
+              <StatusIcon value={evidence.overall} />
+              {evidence.overall}
             </strong>
           </div>
         </div>
-        <p className="muted">
-          Live counts from verifier storage and the independent action service. {streamState}
-        </p>
-        <div className="metrics">
+        <dl className="metrics">
           <Metric
             id="metric-committedUses"
             label="Accepted views"
@@ -150,147 +154,212 @@ export function EvidencePanels({ evidence, events, streamState }: EvidencePanels
             label="Holder identities stored"
             value={evidence.counts.storedHolderIdentities}
           />
-        </div>
-        <div className="proof-claims" aria-label="Measured evaluation claims">
-          <article>
-            <span className="metric-label">BOUND</span>
-            <strong>
-              {evidence.counts.committedUses ?? "—"} / {evidence.declaredLimit}
-            </strong>
+        </dl>
+        <ul className="proof-claims" aria-label="Measured evaluation claims">
+          <li>
+            <h3>Bound</h3>
+            <p className="proof-claims__figure">
+              {evidence.counts.committedUses === null
+                ? "Not measured"
+                : `${evidence.counts.committedUses} of ${evidence.declaredLimit}`}
+            </p>
             <p>Accepted views must stop at the declared limit.</p>
             <Status value={evidence.checks.boundedUse.status} />
-          </article>
-          <article>
-            <span className="metric-label">RETRY COST</span>
-            <strong>{evidence.counts.retryUsageDelta ?? "—"} extra</strong>
+          </li>
+          <li>
+            <h3>Retry cost</h3>
+            <p className="proof-claims__figure">
+              {evidence.counts.retryUsageDelta === null
+                ? "Not measured"
+                : `${evidence.counts.retryUsageDelta} extra`}
+            </p>
             <p>The same request must add zero uses and actions.</p>
             <Status value={evidence.checks.retryIdempotency.status} />
-          </article>
-          <article>
-            <span className="metric-label">FOURTH VIEW</span>
-            <strong>
+          </li>
+          <li>
+            <h3>Fourth view</h3>
+            <p className="proof-claims__figure">
               {evidence.checks.overLimitRejected.status === "PASS" ? "Blocked" : "Pending"}
-            </strong>
+            </p>
             <p>The boundary probe must leave the ledger unchanged.</p>
             <Status value={evidence.checks.overLimitRejected.status} />
-          </article>
-          <article>
-            <span className="metric-label">IDENTITY STORAGE</span>
-            <strong>{evidence.counts.storedHolderIdentities ?? "—"}</strong>
+          </li>
+          <li>
+            <h3>Identity storage</h3>
+            <p className="proof-claims__figure">
+              {evidence.counts.storedHolderIdentities ?? "Not measured"}
+            </p>
             <p>The verifier should retain no holder identity.</p>
             <Status value={evidence.checks.noStableIdentity.status} />
-          </article>
-          <article>
-            <span className="metric-label">LINKABILITY</span>
-            <strong>{evidence.linkability.status === "PASS" ? "Unlinkable" : "Pending"}</strong>
+          </li>
+          <li>
+            <h3>Linkability</h3>
+            <p className="proof-claims__figure">
+              {evidence.linkability.status === "PASS" ? "Unlinkable" : "Pending"}
+            </p>
             <p>Distinct views must not share a stable identity.</p>
             <Status value={evidence.checks.distinctUseUnlinkability.status} />
-          </article>
-        </div>
+          </li>
+        </ul>
       </section>
-      <section
-        className="panel protocol-trace"
-        data-testid="protocol-trace"
-        aria-labelledby="trace-title"
-      >
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">04 / LIVE TRACE</p>
-            <h2 id="trace-title">A safe protocol trace</h2>
+      <div className="evidence-grid">
+        <section
+          className="panel panel--graphite protocol-trace"
+          data-testid="protocol-trace"
+          aria-labelledby="trace-title"
+        >
+          <div className="panel__head">
+            <h3 id="trace-title">A safe protocol trace</h3>
+            <p className="panel__count">{events.length} verified events</p>
           </div>
-          <span className="muted">{events.length} verified events</span>
-        </div>
-        <div className="lanes">
-          <span>Issuer</span>
-          <span>Holder wallet</span>
-          <span>Verifier</span>
-          <span>Action service</span>
-        </div>
-        <ol className="trace-list">
-          {events.length === 0 ? (
-            <li className="muted">No events in this run yet.</li>
-          ) : (
-            events.slice(-18).map((event) => (
-              <li key={event.sequence} className={`trace-event lane-${lane(event.event)}`}>
-                <span className="trace-sequence">{String(event.sequence).padStart(2, "0")}</span>
-                <span className="trace-icon" aria-hidden="true">
-                  {event.event.includes("REJECT") || event.event === "OVER_LIMIT_REJECTED"
-                    ? "×"
-                    : event.event.includes("RETRY")
-                      ? "↻"
-                      : "✓"}
-                </span>
-                <span>
-                  <strong>{eventCopy[event.event]}</strong>
-                  <small>
-                    {event.usageDelta ? `+${event.usageDelta} use` : "No use delta"} ·{" "}
-                    {event.actionDelta ? `+${event.actionDelta} action` : "No action delta"}
-                  </small>
-                </span>
-              </li>
-            ))
-          )}
-        </ol>
-      </section>
-      <section className="panel evidence-table" aria-labelledby="table-title">
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">05 / SANITIZED RECORDS</p>
-            <h2 id="table-title">What the verifier retained</h2>
+          <p className="lanes">
+            <span>Issuer</span>
+            <span>Holder wallet</span>
+            <span>Verifier</span>
+            <span>Action service</span>
+          </p>
+          <ol className="trace-list">
+            {events.length === 0 ? (
+              <li className="trace-list__empty">No events in this run yet.</li>
+            ) : (
+              events.slice(-18).map((event) => (
+                <li
+                  key={event.sequence}
+                  className="trace-event"
+                  data-lane={lane(event.event)}
+                  data-kind={
+                    event.event.includes("REJECT") || event.event === "NULLIFIER_CONFLICT"
+                      ? "refused"
+                      : event.event.includes("RETRY")
+                        ? "retry"
+                        : "done"
+                  }
+                >
+                  <span className="trace-event__sequence">
+                    {String(event.sequence).padStart(2, "0")}
+                  </span>
+                  {event.event.includes("REJECT") || event.event === "NULLIFIER_CONFLICT" ? (
+                    <CrossIcon />
+                  ) : event.event.includes("RETRY") ? (
+                    <RetryIcon />
+                  ) : (
+                    <CheckIcon />
+                  )}
+                  <span className="trace-event__name">{eventCopy[event.event]}</span>
+                  <span className="trace-event__deltas">
+                    <span>{event.usageDelta ? `+${event.usageDelta} use` : "No use delta"}</span>
+                    <span>
+                      {event.actionDelta ? `+${event.actionDelta} action` : "No action delta"}
+                    </span>
+                  </span>
+                </li>
+              ))
+            )}
+          </ol>
+        </section>
+        <section className="panel evidence-table" aria-labelledby="table-title">
+          <div className="panel__head">
+            <h3 id="table-title">What the verifier retained</h3>
+            <p className="panel__count">
+              Run <code>{evidence.demoRunId.slice(0, 8)}</code>
+            </p>
           </div>
-          <span className="pill">run {evidence.demoRunId.slice(0, 8)}…</span>
-        </div>
-        <p className="muted">
-          These are the safe records used to enforce one-time acceptance and recover a retry. They
-          contain per-use references, not a holder ID or a credential-wide identity.
-        </p>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Use reference</th>
-                <th>Intent digest</th>
-                <th>State</th>
-                <th>Receipt</th>
-                <th>Action key</th>
-              </tr>
-            </thead>
-            <tbody>
-              {evidence.uses.length === 0 ? (
+          <p className="panel__lede">
+            These are the safe records used to enforce one-time acceptance and recover a retry. They
+            contain per-use references, not a holder ID or a credential-wide identity.
+          </p>
+          <div className="table-wrap">
+            <table>
+              <thead>
                 <tr>
-                  <td colSpan={5} className="muted">
-                    No accepted uses yet.
-                  </td>
+                  <th scope="col">Use reference</th>
+                  <th scope="col">Intent digest</th>
+                  <th scope="col">State</th>
+                  <th scope="col">Receipt</th>
+                  <th scope="col">Action key</th>
                 </tr>
-              ) : (
-                evidence.uses.map((use) => (
-                  <tr key={use.maskedUseRef}>
-                    <td>
-                      <code>{use.maskedUseRef}</code>
-                    </td>
-                    <td>
-                      <code>{use.intentDigest.slice(0, 15)}…</code>
-                    </td>
-                    <td>{use.status}</td>
-                    <td>{use.receiptId ? <code>{use.receiptId.slice(0, 8)}…</code> : "—"}</td>
-                    <td>
-                      <code>{use.actionKey.slice(0, 18)}…</code>
+              </thead>
+              <tbody>
+                {evidence.uses.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="table-empty">
+                      No accepted uses yet.
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <div className="panel-grid">
-        <section className="panel invariant-panel" aria-labelledby="invariant-title">
-          <div className="panel-heading">
-            <div>
-              <p className="eyebrow">06 / INVARIANTS</p>
-              <h2 id="invariant-title">Guarantees measured by the backend</h2>
+                ) : (
+                  evidence.uses.map((use) => (
+                    <tr key={use.maskedUseRef}>
+                      <td data-label="Use reference">
+                        <code>{use.maskedUseRef}</code>
+                      </td>
+                      <td data-label="Intent digest">
+                        <code>{use.intentDigest.slice(0, 15)}…</code>
+                      </td>
+                      <td data-label="State">
+                        <code>{use.status}</code>
+                      </td>
+                      <td data-label="Receipt">
+                        {use.receiptId ? <code>{use.receiptId.slice(0, 8)}…</code> : "None"}
+                      </td>
+                      <td data-label="Action key">
+                        <code>{use.actionKey.slice(0, 18)}…</code>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section className="panel linkability-panel" aria-labelledby="linkability-title">
+          <div className="panel__head">
+            <h3 id="linkability-title">Which views can be linked?</h3>
+            <Status value={evidence.linkability.status} />
+          </div>
+          {evidence.linkability.pairs.length === 0 ? (
+            <p className="panel__lede">
+              Complete the scenario, then run the audit. Different valid views should be{" "}
+              <code>UNLINKABLE</code>; the exact retry should be recognized as <code>SAME_USE</code>
+              .
+            </p>
+          ) : (
+            <div className="table-wrap">
+              <table className="matrix">
+                <caption className="visually-hidden">Linkability comparison matrix</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Comparison</th>
+                    <th scope="col">Expected</th>
+                    <th scope="col">Observed</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {evidence.linkability.pairs.map((pair, index) => (
+                    <tr key={`${pair.leftUseRef}-${pair.rightUseRef}-${index}`}>
+                      <td data-label="Comparison">
+                        <code>{pair.leftUseRef.slice(-6)}</code> and{" "}
+                        <code>{pair.rightUseRef.slice(-6)}</code>
+                      </td>
+                      <td data-label="Expected">
+                        <code>{pair.expected}</code>
+                      </td>
+                      <td data-label="Observed">
+                        <span className="matrix__observed">
+                          <Status value={pair.result === pair.expected ? "PASS" : "FAIL"} />
+                          <code>{pair.result}</code>
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <span className="pill">limit {evidence.declaredLimit}</span>
+          )}
+        </section>
+        <section className="panel invariant-panel" aria-labelledby="invariant-title">
+          <div className="panel__head">
+            <h3 id="invariant-title">Guarantees measured by the backend</h3>
+            <p className="panel__count">Limit {evidence.declaredLimit}</p>
           </div>
           <ul className="check-list">
             {checks.map(([key, result]) => (
@@ -301,45 +370,6 @@ export function EvidencePanels({ evidence, events, streamState }: EvidencePanels
             ))}
           </ul>
         </section>
-        <section className="panel linkability-panel" aria-labelledby="linkability-title">
-          <div className="panel-heading">
-            <div>
-              <p className="eyebrow">07 / PRIVACY AUDIT</p>
-              <h2 id="linkability-title">Which views can be linked?</h2>
-            </div>
-            <Status value={evidence.linkability.status} />
-          </div>
-          <div className="matrix" role="table" aria-label="Linkability comparison matrix">
-            <div className="matrix-row matrix-head">
-              <span>Comparison</span>
-              <span>Expected</span>
-              <span>Observed</span>
-            </div>
-            {evidence.linkability.pairs.map((pair, index) => (
-              <div
-                className="matrix-row"
-                role="row"
-                key={`${pair.leftUseRef}-${pair.rightUseRef}-${index}`}
-              >
-                <span>
-                  <code>{pair.leftUseRef.slice(-6)}</code> ↔{" "}
-                  <code>{pair.rightUseRef.slice(-6)}</code>
-                </span>
-                <span>{pair.expected}</span>
-                <span>
-                  <Status value={pair.result === pair.expected ? "PASS" : "FAIL"} /> {pair.result}
-                </span>
-              </div>
-            ))}
-          </div>
-          {evidence.linkability.pairs.length === 0 ? (
-            <p className="muted">
-              Complete the scenario, then run the audit. Different valid views should be
-              <strong> UNLINKABLE</strong>; the exact retry should be recognized as
-              <strong> SAME_USE</strong>.
-            </p>
-          ) : null}
-        </section>
       </div>
       <AssumptionsPanel />
     </div>
@@ -349,30 +379,27 @@ export function EvidencePanels({ evidence, events, streamState }: EvidencePanels
 function AssumptionsPanel() {
   return (
     <section
-      className="panel assumptions"
+      className="assumptions"
       id="assumptions"
       data-testid="assumptions"
       aria-labelledby="assumption-title"
     >
-      <div className="panel-heading">
-        <div>
-          <p className="eyebrow">08 / ASSUMPTIONS</p>
-          <h2 id="assumption-title">What this demo does—and does not—claim.</h2>
-        </div>
-        <span className="pill">SIMULATED CRYPTO</span>
+      <div className="assumptions__head">
+        <h2 id="assumption-title">What this demo does, and does not, claim.</h2>
+        <p className="assumptions__badge">Simulated crypto</p>
       </div>
-      <p>
+      <p className="assumptions__body">
         The verifier proves three uses per issued anonymous pass, safe recovery after a lost
         response, and unlinkability under the supplied adapters. It does not provide production
         cryptography, stop someone from obtaining another pass, or prove that an issuer cannot
         recognize a holder.
       </p>
-      <div className="assumption-grid">
-        <span>Bound slots are authenticated</span>
-        <span>Distinct-use unlinkability is adapter supplied</span>
-        <span>Browser wallet is holder-only</span>
-        <span>Server stores safe evidence only</span>
-      </div>
+      <ul className="assumptions__list">
+        <li>Bound slots are authenticated</li>
+        <li>Distinct-use unlinkability is adapter supplied</li>
+        <li>Browser wallet is holder-only</li>
+        <li>Server stores safe evidence only</li>
+      </ul>
     </section>
   );
 }
