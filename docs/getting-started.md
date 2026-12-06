@@ -56,10 +56,10 @@ For active development, `pnpm dev` builds and runs the Compose stack in the fore
 The Demo Lab uses real protocol requests and backend-derived evidence. Follow this sequence:
 
 1. Select **Reset evaluation**, then **Issue a 3-view anonymous pass**.
-2. Select **View next article** and wait for the first committed receipt.
-3. Select **Simulate a lost response**, then **View next article**. The action commits while the browser keeps an unknown outcome.
+2. Select **View article 1 of 3** and wait for the first committed receipt.
+3. Select **Simulate a lost response**, then **View article 2 of 3**. The action commits while the browser keeps an unknown outcome.
 4. Refresh the page if you want to demonstrate recovery, then select **Retry the same request**. The exact stored request recovers the original receipt with zero additional use or action.
-5. Select **View next article** for the third accepted use.
+5. Select **View article 3 of 3** for the third accepted use.
 6. Select **Prove the fourth view is blocked**. The authenticated simulator probe must be rejected without changing the committed counts.
 7. Select **Run the privacy audit** and inspect the verifier evidence, safe event trace, invariant checks, and linkability matrix.
 

@@ -24,7 +24,7 @@ pnpm wait:services
 
 Create a short-lived branch and keep each pull request centered on one problem. Before changing protocol behavior, read [prd.md](prd.md), [architecture.md](architecture.md), [rules.md](rules.md), and the relevant phase record under `docs/`. Those files define the invariants that implementation changes must preserve.
 
-For frontend work, follow the [AnonLimit frontend design guide](docs/frontend-design.md). The current Apple-inspired visual language is an original AnonLimit interface: keep the custom identity, restrained hierarchy, responsive behavior, keyboard paths, visible focus, semantic status text, and reduced-motion support intact.
+For frontend work, follow the [AnonLimit frontend design guide](docs/frontend-design.md). The interface uses the Hallmark Cobalt system recorded in `apps/web/src/styles/`: keep its tokens, the single cobalt signal for the next action, self-hosted fonts, responsive behavior, keyboard paths, visible focus, semantic status text, and reduced-motion support intact.
 
 Do not add identity fields or credential-wide counters, persist raw proofs or nullifiers, expose private service routes, or treat browser counters as authoritative evidence. The simulated opaque crypto boundary must remain clearly labeled as a demonstration rather than production anonymity.
 
