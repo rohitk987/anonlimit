@@ -103,6 +103,12 @@ export function registerProtocolRoutes(
     )
   );
 
+  app.get("/v1/issuer/policies/:id/versions/:version", (request, reply) =>
+    respond(app, reply, request.id, () =>
+      service.getIssuerParameters(parse(policyPathSchema, request.params))
+    )
+  );
+
   app.post("/v1/issuer/credentials", { onRequest: requireJson }, (request, reply) =>
     respond(app, reply, request.id, () =>
       service.issueCredential(parse(issuanceRequestSchema, request.body), request.id)

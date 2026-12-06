@@ -51,7 +51,7 @@ const apiSchema = z.object({
   ACTION_SERVICE_TOKEN: secret,
   VERIFIER_LEDGER_HMAC_KEY: secret,
   VERIFIER_ACTION_HMAC_KEY: secret,
-  OPAQUE_CRYPTO_PROVIDER: z.literal("simulated"),
+  OPAQUE_CRYPTO_PROVIDER: z.literal("rsa-pbssa"),
   ISSUER_KEY_ID: identifier,
   ISSUER_PRIVATE_KEY_PATH: secretPath,
   ISSUER_PUBLIC_PARAMETERS_PATH: secretPath,

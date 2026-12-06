@@ -15,7 +15,7 @@ function config(demoMode: boolean) {
     ACTION_SERVICE_TOKEN: "a".repeat(48),
     VERIFIER_LEDGER_HMAC_KEY: "b".repeat(48),
     VERIFIER_ACTION_HMAC_KEY: "c".repeat(48),
-    OPAQUE_CRYPTO_PROVIDER: "simulated",
+    OPAQUE_CRYPTO_PROVIDER: "rsa-pbssa",
     ISSUER_KEY_ID: "test-issuer",
     ISSUER_PRIVATE_KEY_PATH: "/run/secrets/test.key",
     ISSUER_PUBLIC_PARAMETERS_PATH: "/run/secrets/test.json",

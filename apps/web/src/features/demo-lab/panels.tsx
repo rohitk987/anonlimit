@@ -386,17 +386,17 @@ function AssumptionsPanel() {
     >
       <div className="assumptions__head">
         <h2 id="assumption-title">What this demo does, and does not, claim.</h2>
-        <p className="assumptions__badge">Simulated crypto</p>
+        <p className="assumptions__badge">RSA partially blind signatures</p>
       </div>
       <p className="assumptions__body">
-        The verifier proves three uses per issued anonymous pass, safe recovery after a lost
-        response, and unlinkability under the supplied adapters. It does not provide production
-        cryptography, stop someone from obtaining another pass, or prove that an issuer cannot
-        recognize a holder.
+        Each pass is three tokens the issuer signs blind, so it cannot recognize a token when it is
+        spent, and each token is a fresh key, so two uses share nothing to link. The demo does not
+        stop someone from obtaining another pass, and its keys and code are not audited for
+        production.
       </p>
       <ul className="assumptions__list">
-        <li>Bound slots are authenticated</li>
-        <li>Distinct-use unlinkability is adapter supplied</li>
+        <li>The issuer signs three tokens per pass</li>
+        <li>Blind signing keeps uses unlinkable</li>
         <li>Browser wallet is holder-only</li>
         <li>Server stores safe evidence only</li>
       </ul>

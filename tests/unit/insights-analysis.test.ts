@@ -121,7 +121,7 @@ describe("measured audit summaries and aggregate activity", () => {
     ).toContain("measured verifier schema");
     expect(
       analysis.summary.findings.find((finding) => finding.id === "distinctUseUnlinkability")?.text
-    ).toContain("simulator assumption");
+    ).toContain("blind-signed token");
     expect(analysis.abuse).toEqual({
       level: "QUIET",
       windowSeconds: 60,

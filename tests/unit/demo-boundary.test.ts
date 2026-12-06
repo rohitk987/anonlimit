@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ApiEnv } from "@anonlimit/config/server";
-import { createSimulatedBoundaryProbeAdapter } from "@anonlimit/crypto/audit";
+import { createBoundaryProbeAdapter } from "@anonlimit/crypto/audit";
 import { createApp } from "../../apps/api/src/app.js";
 import {
   createDemoBoundaryController,
@@ -10,7 +10,7 @@ import { ProtocolPublicError } from "../../apps/api/src/modules/protocol/protoco
 import type { EventStreamController } from "../../apps/api/src/modules/events/events-controller.js";
 import {
   PHASE3_ACTION_KEY,
-  PHASE3_ISSUER_SECRET,
+  PHASE3_ISSUER_KEY,
   PHASE3_LEDGER_KEY,
   PHASE3_POLICY,
 } from "../helpers/phase3-protocol.js";
@@ -28,9 +28,9 @@ const config: ApiEnv = {
   actionServiceToken: "44".repeat(32),
   verifierLedgerHmacKey: PHASE3_LEDGER_KEY,
   verifierActionHmacKey: PHASE3_ACTION_KEY,
-  opaqueCryptoProvider: "simulated",
+  opaqueCryptoProvider: "rsa-pbssa",
   issuerKeyId: PHASE3_POLICY.issuerKeyId,
-  issuerPrivateKeyPath: "/test/issuer.key",
+  issuerPrivateKeyPath: "/test/issuer-private.jwk",
   issuerPublicParametersPath: "/test/issuer-public.json",
 };
 
@@ -106,9 +106,9 @@ describe("demo boundary probe HTTP control", () => {
       expect(response.statusCode).toBe(404);
       expect(attemptFourthUse).not.toHaveBeenCalled();
       expect(() =>
-        createSimulatedBoundaryProbeAdapter({
+        createBoundaryProbeAdapter({
           issuerKeyId: PHASE3_POLICY.issuerKeyId,
-          issuerSecret: PHASE3_ISSUER_SECRET,
+          privateKey: PHASE3_ISSUER_KEY,
           demoMode: false,
         })
       ).toThrow("DEMO_DISABLED");

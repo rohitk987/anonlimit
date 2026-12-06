@@ -1,17 +1,16 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   challengeResponseSchema,
-  issuanceResponseSchema,
   publicErrorSchema,
   useResultSchema,
   type ChallengeResponse,
   type IssuanceResponse,
   type Presentation,
 } from "@anonlimit/contracts";
-import { createSimulatedIssuer } from "@anonlimit/crypto/issuer";
+import { createBlindRsaIssuer } from "@anonlimit/crypto/issuer";
 import {
+  createBlindRsaVerifier,
   createLookupProtection,
-  createSimulatedVerifier,
   sha256Hex,
 } from "@anonlimit/crypto/verifier";
 import { seedDefaultPolicy } from "@anonlimit/db/seed";
@@ -22,9 +21,10 @@ import { createProtocolService } from "../../apps/api/src/modules/protocol/proto
 import { startPhase3Postgres, type Phase3Postgres } from "../helpers/phase3-postgres.js";
 import {
   createPhase3Presentation,
+  obtainPhase3Credential,
   PHASE3_ACTION,
   PHASE3_ACTION_KEY,
-  PHASE3_ISSUER_SECRET,
+  PHASE3_ISSUER_KEY,
   PHASE3_LEDGER_KEY,
   PHASE3_NOW,
   PHASE3_POLICY,
@@ -79,9 +79,9 @@ function apiConfig(databaseUrl: string): ApiEnv {
     actionServiceToken: "44".repeat(32),
     verifierLedgerHmacKey: PHASE3_LEDGER_KEY,
     verifierActionHmacKey: PHASE3_ACTION_KEY,
-    opaqueCryptoProvider: "simulated",
+    opaqueCryptoProvider: "rsa-pbssa",
     issuerKeyId: PHASE3_POLICY.issuerKeyId,
-    issuerPrivateKeyPath: "/phase3-test/issuer.key",
+    issuerPrivateKeyPath: "/phase3-test/issuer-private.jwk",
     issuerPublicParametersPath: "/phase3-test/issuer-public.json",
   };
 }
@@ -140,15 +140,13 @@ describe.sequential("Phase 3 presentation HTTP flow", () => {
   async function startTestApp(challengeTtlMs = 120_000): Promise<void> {
     if (!database) throw new Error("TEST_DATABASE_UNAVAILABLE");
     repository = createVerifierDatabase(database.connectionStringFor("verifier_api"));
-    const issuer = createSimulatedIssuer({
+    const issuer = createBlindRsaIssuer({
       issuerKeyId: PHASE3_POLICY.issuerKeyId,
-      issuerSecret: PHASE3_ISSUER_SECRET,
+      privateKey: PHASE3_ISSUER_KEY,
       now: () => clock,
-      randomBytes: deterministicBytes(10),
     });
-    const simulatedVerifier = createSimulatedVerifier({
-      issuerKeyId: PHASE3_POLICY.issuerKeyId,
-      issuerSecret: PHASE3_ISSUER_SECRET,
+    const tokenVerifier = createBlindRsaVerifier({
+      publicParameters: issuer.publicParameters,
       now: () => clock,
     });
     const protocol = createProtocolService({
@@ -157,7 +155,7 @@ describe.sequential("Phase 3 presentation HTTP flow", () => {
       verifier: {
         async verifyPresentation(input) {
           if (verifierFailure) throw new Error("TEST_VERIFIER_UNAVAILABLE");
-          return simulatedVerifier.verifyPresentation(input);
+          return tokenVerifier.verifyPresentation(input);
         },
       },
       lookupProtection: createLookupProtection({
@@ -198,18 +196,27 @@ describe.sequential("Phase 3 presentation HTTP flow", () => {
   async function createCandidate(ordinal: number, hiddenSlot = 0): Promise<PresentationCandidate> {
     if (!app) throw new Error("TEST_APP_UNAVAILABLE");
     const operation = operationId(ordinal);
-    const issuanceResponse = await app.inject({
-      method: "POST",
-      url: "/v1/issuer/credentials",
-      headers: { "content-type": "application/json" },
-      payload: {
-        protocolVersion: "AnonLimit/v1",
-        policyId: PHASE3_POLICY.id,
-        policyVersion: PHASE3_POLICY.version,
+    const testApp = app;
+    const { credential, issuance } = await obtainPhase3Credential({
+      async parameters() {
+        const response = await testApp.inject({
+          method: "GET",
+          url: `/v1/issuer/policies/${PHASE3_POLICY.id}/versions/${PHASE3_POLICY.version}`,
+        });
+        expect(response.statusCode).toBe(200);
+        return response.json();
+      },
+      async issue(payload) {
+        const response = await testApp.inject({
+          method: "POST",
+          url: "/v1/issuer/credentials",
+          headers: { "content-type": "application/json" },
+          payload,
+        });
+        expect(response.statusCode).toBe(200);
+        return response.json();
       },
     });
-    expect(issuanceResponse.statusCode).toBe(200);
-    const issuance = issuanceResponseSchema.parse(issuanceResponse.json());
     expect(issuance.policy).toEqual(PHASE3_POLICY);
 
     const challengeResponse = await app.inject({
@@ -228,7 +235,7 @@ describe.sequential("Phase 3 presentation HTTP flow", () => {
     expect(challengeResponse.statusCode).toBe(201);
     const challenge = challengeResponseSchema.parse(challengeResponse.json());
     const presentation = await createPhase3Presentation({
-      credential: issuance.credential,
+      credential,
       challenge,
       operationId: operation,
       hiddenSlot,

@@ -1,4 +1,4 @@
-// Browser-safe primitives for the simulation. These are not anonymous-credential proofs.
+// Browser-safe encoding, hashing and randomness shared by the holder and the server adapters.
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
 

@@ -215,8 +215,8 @@ export function RunField({ rows }: { readonly rows: readonly RunFieldRow[] }) {
         </ol>
       </div>
       <figcaption id="run-field-caption">
-        Scope: three uses per issued anonymous pass. The crypto layer is simulated and the verifier
-        stores no holder identity.
+        Scope: three uses per issued anonymous pass. Each use spends one blind-signed token, and the
+        verifier stores no holder identity.
       </figcaption>
     </figure>
   );

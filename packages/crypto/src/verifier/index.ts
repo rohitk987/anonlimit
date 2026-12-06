@@ -2,17 +2,19 @@ import { deriveActionKey, deriveNullifierKey } from "@anonlimit/domain";
 import { hex64Schema } from "@anonlimit/contracts";
 import { hmacSha256Hex, sha256Hex } from "../holder/primitives.js";
 import {
-  createBindingVerifier,
-  type VerifierOptions,
+  createTokenVerifier,
   type VerificationInput,
   type VerificationResult,
-} from "../simulated-provider/server.js";
+  type VerifierOptions,
+} from "../provider/verify.js";
 
 export interface VerifierAdapter {
   verifyPresentation(input: VerificationInput): Promise<VerificationResult>;
 }
-export function createSimulatedVerifier(options: VerifierOptions): VerifierAdapter {
-  return { verifyPresentation: createBindingVerifier(options, true) };
+
+/** Verifies presentations with the issuer's public key only; it never holds the signing key. */
+export function createBlindRsaVerifier(options: VerifierOptions): VerifierAdapter {
+  return { verifyPresentation: createTokenVerifier(options, true) };
 }
 
 /** Keep independently configured ledger/action keys in a server-only closure. */
@@ -31,10 +33,12 @@ export function createLookupProtection(keys: { ledgerKey: string; actionKey: str
       deriveActionKey(input, actionKey, hmacSha256Hex),
   };
 }
-export type {
-  SimulatorOptions,
-  VerifierOptions,
-  VerificationInput,
-  VerificationResult,
-} from "../simulated-provider/server.js";
+export {
+  parsePublicParameters,
+  publicParametersSchema,
+  type IssuerPublicParameters,
+  type VerificationInput,
+  type VerificationResult,
+  type VerifierOptions,
+} from "../provider/verify.js";
 export { sha256Hex };

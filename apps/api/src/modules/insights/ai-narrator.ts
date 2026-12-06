@@ -32,7 +32,7 @@ export function aiAggregateInput(report: Analysis) {
   const counts = valid.summary.counts;
   const activity = valid.abuse.counters;
   return {
-    basis: "SIMULATED_CRYPTO_DEMO",
+    basis: "BLIND_RSA_TOKENS_DEMO",
     scope: "RUN_AGGREGATE_NOT_A_PERSON",
     declaredLimit: valid.summary.declaredLimit,
     overall: valid.summary.status,
@@ -154,7 +154,7 @@ export function createAiNarrator(options?: Options): AiNarrator {
             store: false,
             max_output_tokens: 900,
             instructions:
-              "Explain this anonymous-credential demo in plain language. The input contains aggregate evidence only. Preserve PASS, FAIL, NOT_RUN and INCOMPLETE exactly; null means unavailable, never zero. Describe the bound per credential, never per human. Privacy counts concern measured verifier storage only and unlinkability is a simulator assumption, not production cryptographic proof. Abuse thresholds indicate a run-wide review signal, not an identified attacker; normal recovery and concurrency can cause retries. Never recommend identifying, fingerprinting, blocking a person or changing quota decisions. Return short summary and abuseExplanation prose. You cannot run actions, inspect identity, or change evidence.",
+              "Explain this anonymous-credential demo in plain language. The input contains aggregate evidence only. Preserve PASS, FAIL, NOT_RUN and INCOMPLETE exactly; null means unavailable, never zero. Describe the bound per credential, never per human. Privacy counts concern measured verifier storage only and unlinkability comes from RSA partially blind signatures in a demo deployment, not an audited production system. Abuse thresholds indicate a run-wide review signal, not an identified attacker; normal recovery and concurrency can cause retries. Never recommend identifying, fingerprinting, blocking a person or changing quota decisions. Return short summary and abuseExplanation prose. You cannot run actions, inspect identity, or change evidence.",
             input: JSON.stringify(input),
             text: {
               format: {

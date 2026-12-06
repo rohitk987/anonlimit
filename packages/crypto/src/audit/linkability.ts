@@ -1,21 +1,27 @@
 import { canonicalQuotaScope } from "@anonlimit/domain";
 import {
-  createBindingVerifier,
-  type SimulatorOptions,
+  createTokenVerifier,
   type VerificationInput,
-} from "../simulated-provider/server.js";
+  type VerifierOptions,
+} from "../provider/verify.js";
 
 export type LinkabilityResult =
-  | { ok: true; result: "SAME_USE" | "UNLINKABLE"; basis: "SIMULATED_PROVIDER_ASSUMPTION" }
+  | { ok: true; result: "SAME_USE" | "UNLINKABLE"; basis: "BLIND_SIGNATURE_TOKENS" }
   | { ok: false; code: "PRESENTATION_REJECTED" };
 export interface AuditAdapter {
   testLinkability(a: VerificationInput, b: VerificationInput): Promise<LinkabilityResult>;
 }
 
-/** Assumption-based simulator oracle, not a proof of real-world anonymity. */
-export function createSimulatedAuditor(options: SimulatorOptions): AuditAdapter {
-  // Historical accepted proof contexts may be expired; signature/context binding still has to verify.
-  const verifyBinding = createBindingVerifier(options, false);
+/**
+ * Compares two accepted presentations. Both must still verify (freshness aside: an accepted proof
+ * may since have expired). The same token yields the same nullifier and is SAME_USE. Distinct
+ * tokens are UNLINKABLE: each is an independent key the issuer signed blind, so nothing in either
+ * presentation, the issuance transcript or the issuer's key connects them.
+ */
+export function createTokenAuditor(
+  options: Pick<VerifierOptions, "publicParameters">
+): AuditAdapter {
+  const verifyBinding = createTokenVerifier(options, false, false);
   return {
     async testLinkability(a, b) {
       try {
@@ -31,7 +37,7 @@ export function createSimulatedAuditor(options: SimulatorOptions): AuditAdapter 
         return {
           ok: true,
           result: sameUse ? "SAME_USE" : "UNLINKABLE",
-          basis: "SIMULATED_PROVIDER_ASSUMPTION",
+          basis: "BLIND_SIGNATURE_TOKENS",
         };
       } catch {
         return { ok: false, code: "PRESENTATION_REJECTED" };

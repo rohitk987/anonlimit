@@ -39,7 +39,7 @@ jobs:
       - name: Grant the container user access to issuer files
         run: |
           runtime_uid="$(docker run --rm --entrypoint id anonlimit-foundation:local -u)"
-          sudo chown "$runtime_uid" secrets/issuer-simulator.key secrets/issuer-public.json
+          sudo chown "$runtime_uid" secrets/issuer-private.jwk secrets/issuer-public.json
           docker compose run --rm --no-deps api node -e '
             const { accessSync, constants } = require("node:fs");
             for (const name of ["ISSUER_PRIVATE_KEY_PATH", "ISSUER_PUBLIC_PARAMETERS_PATH"]) {

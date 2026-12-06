@@ -64,11 +64,10 @@ function summarize(evidence: EvidenceReport): AuditSummary {
       id: "distinctUseUnlinkability",
       status: checks.distinctUseUnlinkability.status,
       text: findingText(checks.distinctUseUnlinkability.status, {
-        PASS: "Every measured distinct-use pair passed the simulated provider's unlinkability test. This is a simulator assumption, not a proof of production anonymity.",
-        FAIL: "The distinct-use unlinkability check failed under the simulated provider; review the measured comparisons.",
-        NOT_RUN: "The simulated provider's distinct-use unlinkability test has not run.",
-        INCOMPLETE:
-          "Distinct-use comparisons are incomplete or the simulated audit provider is unavailable.",
+        PASS: "Every measured distinct-use pair spent a different blind-signed token, so no pair is linkable from what the verifier holds. This is a demo deployment, not an audited proof of anonymity.",
+        FAIL: "The distinct-use unlinkability check failed in the blind-signature audit; review the measured comparisons.",
+        NOT_RUN: "The distinct-use unlinkability audit has not run.",
+        INCOMPLETE: "Distinct-use comparisons are incomplete or the token audit is unavailable.",
       }),
     },
   ];
@@ -123,7 +122,7 @@ function summarize(evidence: EvidenceReport): AuditSummary {
     );
   }
   const headlines: Record<CheckStatus, string> = {
-    PASS: "All measured demo checks passed under the simulated crypto contract.",
+    PASS: "All measured demo checks passed with blind-signed tokens.",
     FAIL: "At least one measured demo check failed; inspect the evidence before drawing conclusions.",
     NOT_RUN: "The demonstration is still in progress; required checks have not all run.",
     INCOMPLETE: "The audit is incomplete; some required evidence or comparisons are unavailable.",

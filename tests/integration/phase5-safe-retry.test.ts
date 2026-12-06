@@ -3,17 +3,16 @@ import { parseActionEnv, type ApiEnv } from "@anonlimit/config/server";
 import {
   challengeResponseSchema,
   demoFaultResponseSchema,
-  issuanceResponseSchema,
   publicErrorSchema,
   useResultSchema,
   type ChallengeResponse,
   type IssuanceResponse,
   type Presentation,
 } from "@anonlimit/contracts";
-import { createSimulatedIssuer } from "@anonlimit/crypto/issuer";
+import { createBlindRsaIssuer } from "@anonlimit/crypto/issuer";
 import {
+  createBlindRsaVerifier,
   createLookupProtection,
-  createSimulatedVerifier,
   sha256Hex,
 } from "@anonlimit/crypto/verifier";
 import { createActionDatabase } from "@anonlimit/db/action";
@@ -34,9 +33,10 @@ import { deliverAction } from "../../apps/worker/src/action-client.js";
 import { startPhase3Postgres, type Phase3Postgres } from "../helpers/phase3-postgres.js";
 import {
   createPhase3Presentation,
+  obtainPhase3Credential,
   PHASE3_ACTION,
   PHASE3_ACTION_KEY,
-  PHASE3_ISSUER_SECRET,
+  PHASE3_ISSUER_KEY,
   PHASE3_LEDGER_KEY,
   PHASE3_POLICY,
 } from "../helpers/phase3-protocol.js";
@@ -69,9 +69,9 @@ function apiConfig(databaseUrl: string, demoMode = true): ApiEnv {
     actionServiceToken: TOKEN,
     verifierLedgerHmacKey: PHASE3_LEDGER_KEY,
     verifierActionHmacKey: PHASE3_ACTION_KEY,
-    opaqueCryptoProvider: "simulated",
+    opaqueCryptoProvider: "rsa-pbssa",
     issuerKeyId: PHASE3_POLICY.issuerKeyId,
-    issuerPrivateKeyPath: "/phase5-test/issuer.key",
+    issuerPrivateKeyPath: "/phase5-test/issuer-private.jwk",
     issuerPublicParametersPath: "/phase5-test/issuer-public.json",
   };
 }
@@ -157,17 +157,16 @@ describe.sequential("Phase 5 lost acknowledgement and exact retry", () => {
     faultWaitTimeoutMs = 5_000
   ): Promise<void> {
     if (!database || !repository) throw new Error("TEST_DATABASE_UNAVAILABLE");
-    const issuer = createSimulatedIssuer({
+    const issuer = createBlindRsaIssuer({
       issuerKeyId: PHASE3_POLICY.issuerKeyId,
-      issuerSecret: PHASE3_ISSUER_SECRET,
+      privateKey: PHASE3_ISSUER_KEY,
       now: () => clock,
     });
     const protocol = createProtocolService({
       repository: protocolRepository,
       issuer,
-      verifier: createSimulatedVerifier({
-        issuerKeyId: PHASE3_POLICY.issuerKeyId,
-        issuerSecret: PHASE3_ISSUER_SECRET,
+      verifier: createBlindRsaVerifier({
+        publicParameters: issuer.publicParameters,
         now: () => clock,
       }),
       lookupProtection: createLookupProtection({
@@ -201,17 +200,24 @@ describe.sequential("Phase 5 lost acknowledgement and exact retry", () => {
 
   async function createCandidate(hiddenSlot = 0): Promise<Candidate> {
     const operationId = crypto.randomUUID();
-    const issuedResponse = await fetch(`${apiUrl}/v1/issuer/credentials`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        protocolVersion: "AnonLimit/v1",
-        policyId: PHASE3_POLICY.id,
-        policyVersion: PHASE3_POLICY.version,
-      }),
+    const { credential, issuance } = await obtainPhase3Credential({
+      async parameters() {
+        const response = await fetch(
+          `${apiUrl}/v1/issuer/policies/${PHASE3_POLICY.id}/versions/${PHASE3_POLICY.version}`
+        );
+        expect(response.status).toBe(200);
+        return json(response);
+      },
+      async issue(request) {
+        const response = await fetch(`${apiUrl}/v1/issuer/credentials`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(request),
+        });
+        expect(response.status).toBe(200);
+        return json(response);
+      },
     });
-    expect(issuedResponse.status).toBe(200);
-    const issuance = issuanceResponseSchema.parse(await json(issuedResponse));
     const challengeResponse = await fetch(`${apiUrl}/v1/verifier/challenges`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -227,7 +233,7 @@ describe.sequential("Phase 5 lost acknowledgement and exact retry", () => {
     expect(challengeResponse.status).toBe(201);
     const challenge = challengeResponseSchema.parse(await json(challengeResponse));
     const presentation = await createPhase3Presentation({
-      credential: issuance.credential,
+      credential,
       challenge,
       operationId,
       hiddenSlot,

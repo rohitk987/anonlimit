@@ -25,6 +25,17 @@ async function main(): Promise<void> {
   } catch {
     // A clean checkout may not have a local environment file.
   }
+  try {
+    // The issuer's private key material must never reach the browser.
+    const key: unknown = JSON.parse(await readFile("secrets/issuer-private.jwk", "utf8"));
+    if (key && typeof key === "object")
+      for (const field of ["d", "p", "q", "dp", "dq", "qi"]) {
+        const value: unknown = Reflect.get(key, field);
+        if (typeof value === "string" && value.length > 0) markers.push(value);
+      }
+  } catch {
+    // Without generated issuer material there is no private key to look for.
+  }
   // Compiled browser code contains protocol field names such as hiddenSlot because the holder
   // must construct presentations locally. Scan the asset for actual secret markers while the
   // structured evidence/log scanners continue to reject forbidden field names and free text.

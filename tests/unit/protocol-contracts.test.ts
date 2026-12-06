@@ -12,6 +12,7 @@ import {
   evidenceReportSchema,
   issuanceRequestSchema,
   issuanceResponseSchema,
+  issuerParametersResponseSchema,
   linkabilityReportSchema,
   opaqueCredentialSchema,
   opaqueProofSchema,
@@ -46,12 +47,13 @@ const policy = {
   validUntil: "2026-09-06T00:00:00.000Z",
 };
 const action = { type: "REDEEM_DEMO_BENEFIT", payload: { benefitCode: "HACKATHON" } };
-const issuanceRequest = {
+const policyReference = {
   protocolVersion: "AnonLimit/v1",
   policyId: policy.id,
   policyVersion: policy.version,
 };
-const challengeRequest = { ...issuanceRequest, audience: policy.audience, operationId: id, action };
+const issuanceRequest = { ...policyReference, blindedHolderRequest: "blinded_token_messages" };
+const challengeRequest = { ...policyReference, audience: policy.audience, operationId: id, action };
 const challengeResponse = {
   challengeId: secondId,
   nonce: "c".repeat(64),
@@ -130,14 +132,37 @@ describe("strict public protocol boundaries", () => {
   it("accepts policy, issuance, challenge, and presentation without holder identity", () => {
     expect(policySchema.parse(policy)).toEqual(policy);
     expect(issuanceRequestSchema.parse(issuanceRequest)).toEqual(issuanceRequest);
+    expect(issuanceRequestSchema.safeParse(policyReference).success).toBe(false);
     expect(
       issuanceResponseSchema.parse({
         protocolVersion: "AnonLimit/v1",
         demoRunId: id,
-        credential: "opaque_credential_for_simulation",
+        blindSignatures: "opaque_blind_signatures",
         policy,
       }).policy.maxUses
     ).toBe(3);
+    const issuer = {
+      keyId: policy.issuerKeyId,
+      algorithm: "RSAPBSSA-SHA384-PSS-Randomized",
+      modulus: "w" + "A".repeat(341),
+      publicExponent: "AQAB",
+    };
+    expect(
+      issuerParametersResponseSchema.parse({
+        protocolVersion: "AnonLimit/v1",
+        demoRunId: id,
+        policy,
+        issuer,
+      }).issuer
+    ).toEqual(issuer);
+    expect(
+      issuerParametersResponseSchema.safeParse({
+        protocolVersion: "AnonLimit/v1",
+        demoRunId: id,
+        policy,
+        issuer: { ...issuer, publicExponent: "Aw" },
+      }).success
+    ).toBe(false);
     expect(challengeRequestSchema.parse(challengeRequest)).toEqual(challengeRequest);
     expect(challengeResponseSchema.parse(challengeResponse)).toEqual(challengeResponse);
     expect(presentationSchema.parse(presentation)).toEqual(presentation);
@@ -176,7 +201,7 @@ describe("strict public protocol boundaries", () => {
       issuanceResponseSchema.safeParse({
         protocolVersion: "AnonLimit/v1",
         demoRunId: id,
-        credential: "opaque_credential_for_simulation",
+        blindSignatures: "opaque_blind_signatures",
         policy: { ...policy, holderId: "person" },
       }).success
     ).toBe(false);

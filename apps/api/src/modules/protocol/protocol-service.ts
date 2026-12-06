@@ -1,6 +1,7 @@
 import {
   challengeResponseSchema,
   issuanceResponseSchema,
+  issuerParametersResponseSchema,
   policySchema,
   useResultSchema,
   uuidSchema,
@@ -9,6 +10,8 @@ import {
   type ChallengeResponse,
   type IssuanceRequest,
   type IssuanceResponse,
+  type IssuerKey,
+  type IssuerParametersResponse,
   type Policy,
   type PolicyPath,
   type Presentation,
@@ -120,13 +123,17 @@ export interface ProtocolRepository {
 
 export interface IssuerPort {
   readonly publicParameters: {
-    readonly provider: "SIMULATED_CAPABILITIES_V1";
+    readonly provider: "RSAPBSSA_SHA384_V1";
     readonly issuerKeyId: string;
+    readonly modulus: string;
+    readonly publicExponent: string;
   };
+  /** The public key wallets blind their tokens against. */
+  readonly issuerKey: IssuerKey;
   issueAnonymousCredential(input: {
     readonly policy: Policy;
     readonly demoRunId: string;
-    readonly blindedHolderRequest?: string;
+    readonly blindedHolderRequest: string;
   }): Promise<IssuanceResponse>;
 }
 
@@ -339,6 +346,7 @@ function retryResponse(decision: Exclude<ReturnType<typeof classifyRetry>, { kin
 
 export interface ProtocolService {
   getPolicy(path: PolicyPath): Promise<ProtocolResponse<Policy>>;
+  getIssuerParameters(path: PolicyPath): Promise<ProtocolResponse<IssuerParametersResponse>>;
   issueCredential(
     request: IssuanceRequest,
     traceId?: string
@@ -468,6 +476,26 @@ export function createProtocolService(dependencies: ProtocolServiceDependencies)
       return { statusCode: 200, body: policy };
     },
 
+    async getIssuerParameters(path) {
+      const policy = await loadPolicy(path.id, Number(path.version));
+      if (!policy) fail("NOT_FOUND");
+      try {
+        assertPolicyFresh(policy, checkedNow(now));
+      } catch (error) {
+        mapDomainError(error);
+      }
+      const run = await activeRun();
+      return {
+        statusCode: 200,
+        body: issuerParametersResponseSchema.parse({
+          protocolVersion: PROTOCOL_VERSION,
+          demoRunId: run.demoRunId,
+          policy,
+          issuer: issuer.issuerKey,
+        }),
+      };
+    },
+
     async getUseStatus(useId) {
       const status = await repository.getUseStatus(useId);
       if (!status) fail("NOT_FOUND");
@@ -484,12 +512,12 @@ export function createProtocolService(dependencies: ProtocolServiceDependencies)
       }
       const run = await activeRun();
       try {
+        // The issuer signs under the active run's metadata. A wallet that blinded for an earlier
+        // run cannot finalize the result, and asks for fresh parameters instead.
         const response = await issuer.issueAnonymousCredential({
           policy,
           demoRunId: run.demoRunId,
-          ...(request.blindedHolderRequest === undefined
-            ? {}
-            : { blindedHolderRequest: request.blindedHolderRequest }),
+          blindedHolderRequest: request.blindedHolderRequest,
         });
         await appendSafeEvent({
           event: "CREDENTIAL_ISSUED",

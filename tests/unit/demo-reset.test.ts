@@ -68,9 +68,9 @@ const apiEnv = parseApiEnv({
   ACTION_SERVICE_TOKEN: "a".repeat(64),
   VERIFIER_LEDGER_HMAC_KEY: "b".repeat(64),
   VERIFIER_ACTION_HMAC_KEY: "c".repeat(64),
-  OPAQUE_CRYPTO_PROVIDER: "simulated",
+  OPAQUE_CRYPTO_PROVIDER: "rsa-pbssa",
   ISSUER_KEY_ID: "demo-issuer-v1",
-  ISSUER_PRIVATE_KEY_PATH: "/run/secrets/issuer-simulator.key",
+  ISSUER_PRIVATE_KEY_PATH: "/run/secrets/issuer-private.jwk",
   ISSUER_PUBLIC_PARAMETERS_PATH: "/run/secrets/issuer-public.json",
 });
 

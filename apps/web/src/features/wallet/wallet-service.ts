@@ -4,7 +4,7 @@ import {
   type UseResult,
   type UseStatusResponse,
 } from "@anonlimit/contracts";
-import { createSimulatedHolder, sha256Hex } from "@anonlimit/crypto/holder";
+import { createTokenHolder, sha256Hex } from "@anonlimit/crypto/holder";
 import { canonicalJson, computeIntentDigest } from "@anonlimit/domain";
 import { ApiResponseError, type ApiClient } from "../../lib/api-client.js";
 import {
@@ -117,14 +117,41 @@ export async function loadWallet(): Promise<WalletSnapshot> {
   return { credential, operation };
 }
 
+interface IssuanceResult {
+  readonly credential: string;
+  readonly response: IssuanceResponse;
+}
+
+/**
+ * Blind issuance: the wallet makes one token key per allowed use, blinds the token messages, and
+ * unblinds the issuer's signatures locally. The issuer sees blinded values only. If the demo run
+ * changed between the two requests the signatures cannot finalize, so the wallet starts once more.
+ */
+async function obtainCredential(client: ApiClient, attempt = 0): Promise<IssuanceResult> {
+  const parameters = await client.getIssuerParameters(POLICY_ID, POLICY_VERSION);
+  const prepared = await createTokenHolder().prepareIssuance(parameters);
+  const response: IssuanceResponse = await client.issueCredential(
+    POLICY_ID,
+    POLICY_VERSION,
+    prepared.blindedHolderRequest
+  );
+  try {
+    return { credential: await prepared.finalize(response), response };
+  } catch (error) {
+    if (attempt === 0 && error instanceof Error && error.message === "ISSUANCE_RUN_CHANGED")
+      return obtainCredential(client, 1);
+    throw new Error("ISSUANCE_FAILED");
+  }
+}
+
 export async function issueWalletCredential(client: ApiClient): Promise<WalletSnapshot> {
   if (await readCredential()) throw new Error("CREDENTIAL_ALREADY_ISSUED");
   if (isUnresolved(await readLatestOperation())) throw new Error("RETRY_REQUIRED");
-  const response: IssuanceResponse = await client.issueCredential(POLICY_ID, POLICY_VERSION);
+  const { credential, response } = await obtainCredential(client);
   const record: WalletCredentialRecord = {
     id: "active",
     walletCredentialId: operationId(),
-    credential: response.credential,
+    credential,
     demoRunId: response.demoRunId,
     policy: response.policy,
     nextSlot: 0,
@@ -275,7 +302,7 @@ async function refreshExpiredPresentation(
     },
     sha256Hex
   );
-  const envelope = await createSimulatedHolder().createPresentation({
+  const envelope = await createTokenHolder().createPresentation({
     credential: credential.credential,
     hiddenSlot: operation.hiddenSlot,
     operationId: operation.operationId,
@@ -365,7 +392,7 @@ export async function performWalletUse(client: ApiClient): Promise<WalletSnapsho
     },
     sha256Hex
   );
-  const envelope = await createSimulatedHolder().createPresentation({
+  const envelope = await createTokenHolder().createPresentation({
     credential: current.credential,
     hiddenSlot: current.nextSlot,
     operationId: id,
