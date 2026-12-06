@@ -6,20 +6,20 @@ AnonLimit issues one anonymous pass to a browser wallet, accepts exactly three u
 
 ![The AnonLimit Demo Lab: the guided run drawn as traffic from the holder wallet to the verifier](docs/screenshots/demo-lab-hero.webp)
 
-The project is a full system rather than a mock-up: a React wallet, a Fastify verifier, a leased outbox worker, an independent action service and PostgreSQL, with contract, integration, concurrency, privacy and browser test suites in CI. Its cryptography is deliberately simulated; see [the security boundary](#security-boundary).
+The project is a full system rather than a mock-up: a React wallet, a Fastify verifier, a leased outbox worker, an independent action service and PostgreSQL, with contract, integration, concurrency, privacy and browser test suites in CI. Passes are real cryptography: one-time tokens the issuer signs blind with RSA partially blind signatures, so a use cannot be traced back to the pass it came from.
 
 The canonical repository is [github.com/rohitk987/anonlimit](https://github.com/rohitk987/anonlimit).
 
 ## What the demo proves
 
-| Scenario                             | Observable result                                                                                                         |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| Three allowed uses                   | Three verifier acceptances produce three independently recorded external actions and stable receipts.                     |
-| Lost acknowledgement                 | The browser retains the exact IndexedDB request and recovers the original result with zero additional use or action.      |
-| Fourth-use boundary                  | An authenticated simulator probe reaches the real verifier and is rejected without ledger mutation.                       |
-| Privacy evidence                     | Server views expose masked references and allowlisted events without holder identity, raw proof, or raw nullifier fields. |
-| Linkability audit                    | Distinct accepted uses report `UNLINKABLE`; an exact retry reports `SAME_USE` under the simulated provider contract.      |
-| Concurrent replay and worker failure | PostgreSQL uniqueness, leased outbox recovery, and stable action keys converge duplicate work on one effect.              |
+| Scenario                             | Observable result                                                                                                                 |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| Three allowed uses                   | Three verifier acceptances produce three independently recorded external actions and stable receipts.                             |
+| Lost acknowledgement                 | The browser retains the exact IndexedDB request and recovers the original result with zero additional use or action.              |
+| Fourth-use boundary                  | A token the issuer marked beyond the bound reaches the real verifier and is refused without ledger mutation.                      |
+| Privacy evidence                     | Server views expose masked references and allowlisted events without holder identity, raw proof, or raw nullifier fields.         |
+| Linkability audit                    | Distinct accepted uses report `UNLINKABLE` because each spends a different blind-signed token; an exact retry reports `SAME_USE`. |
+| Concurrent replay and worker failure | PostgreSQL uniqueness, leased outbox recovery, and stable action keys converge duplicate work on one effect.                      |
 
 The limit belongs to one issued pass. A real deployment still needs an issuance policy that decides who may receive another pass.
 
@@ -40,6 +40,7 @@ flowchart LR
 - **Retries are free by construction.** The wallet saves the exact request before sending it. An identical replay resolves to the original use and receipt with zero extra uses, actions or outbox rows; twenty concurrent copies of one presentation converge on a single effect.
 - **Effects happen once.** The worker leases outbox rows, survives crashes before and after delivery, and the Action Simulator deduplicates by a stable action key.
 - **Evidence is derived, not asserted.** Invariant checks run over sanitized database views and the action service's own receipts; a missing measurement reports `INCOMPLETE`, never a pass.
+- **Unlinkable by construction.** The wallet blinds three token messages and the issuer signs them under public metadata naming the scope, policy and run (`RSAPBSSA-SHA384-PSS-Randomized`). Each token certifies a fresh P-256 key; a use proves possession of it, and its nullifier is a hash of that key. The implementation reproduces the draft's published test vectors and is cross-checked against OpenSSL.
 - **Privacy is tested.** Strict schemas and logging allowlists keep proofs, nullifiers and holder data out of responses, events and logs, and a scanner checks rows, logs and the built browser bundle for leaked markers.
 
 ## Run locally
@@ -128,7 +129,7 @@ The interface was redesigned with the [Hallmark](https://github.com/nutlope/hall
 | `apps/action-simulator`  | Private idempotent action, reset, and sanitized evidence service.                      |
 | `packages/contracts`     | Strict public and internal schemas plus safe-field allowlists.                         |
 | `packages/domain`        | Policy, canonicalization, retry, state, key, and evidence rules.                       |
-| `packages/crypto`        | Browser holder and server-side simulated opaque-provider adapters.                     |
+| `packages/crypto`        | RSA partially blind token issuance, holder presentations, verification and audit.      |
 | `packages/db`            | Role-specific repositories, durable acceptance, evidence views, seeds, and migrations. |
 | `packages/config`        | Separate validated browser and server configuration.                                   |
 | `packages/observability` | Log-field allowlists, including child logger bindings.                                 |
@@ -148,7 +149,7 @@ The interface was redesigned with the [Hallmark](https://github.com/nutlope/hall
 
 ## Security boundary
 
-AnonLimit uses a deterministic simulated opaque provider. It does not provide production zero-knowledge cryptography or prove that an issuer cannot recognize a holder. Production use requires reviewed cryptography, issuer-key management, administrator authentication, rate limiting, monitoring, TLS, and a defined pass-issuance policy. The [crypto boundary](packages/crypto/README.md) and [threat model](docs/threat-model.md) describe these limitations in detail.
+Passes use RSA partially blind signatures (draft-irtf-cfrg-partially-blind-rsa, an IRTF work in progress) and ECDSA P-256 possession proofs; the [crypto package](packages/crypto/README.md) describes the protocol and its checks. The implementation reproduces the draft's test vectors but has not had an independent security review. Production use would still need issuer-key management and rotation, administrator authentication, rate limiting, monitoring, TLS, and a rule for who may receive another pass. The [threat model](docs/threat-model.md) covers the remaining limits.
 
 ## Contributing
 

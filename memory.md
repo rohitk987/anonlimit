@@ -9,14 +9,14 @@ This file is the project handoff for future AI sessions. [AGENTS.md](AGENTS.md) 
 
 ## Purpose and locked decisions
 
-AnonLimit demonstrates a credential limited to three uses without storing a holder identity or linking distinct legitimate uses under an opaque simulated crypto contract. The required scenario is: reset, issue, use one, use two with a dropped acknowledgement, retry that operation safely, use three, reject use four, and inspect backend-derived privacy and invariant evidence.
+AnonLimit demonstrates a credential limited to three uses without storing a holder identity or linking distinct legitimate uses. Passes are RSA partially blind signed one-time tokens. The required scenario is: reset, issue, use one, use two with a dropped acknowledgement, retry that operation safely, use three, reject use four, and inspect backend-derived privacy and invariant evidence.
 
 - Node.js 24, strict TypeScript, pnpm workspace, React/Vite, Fastify, PostgreSQL 17, and Docker Compose.
 - Four runtime apps: web, API, worker, and an independent Action Simulator. The holder wallet is browser-local IndexedDB.
 - The acceptance transaction commits the use, consumed challenge, outbox item, and safe event together. That commit consumes one use.
 - Exact retries resolve accepted work before stale policy or challenge checks. They return the prior state or receipt without creating another use, action, outbox row, or wallet slot.
 - PostgreSQL uniqueness enforces acceptance; the Action Simulator deduplicates effects by stable action key. UI counters are never authoritative.
-- Opaque crypto is a simulation boundary, not production cryptography. Do not add identity counters, credential-wide counters, persisted raw proofs/nullifiers, or fabricated evidence.
+- Token crypto is RSA partially blind signatures (draft-irtf-cfrg-partially-blind-rsa-02) without an independent security review. Do not add identity counters, credential-wide counters, persisted raw proofs/nullifiers, or fabricated evidence.
 - Phase IDs 0–10 are authoritative. P1 begins after G8. P2 is excluded from the hackathon. Phase 9 may be omitted for a minimum 24-hour P0 delivery, but full-project completion requires it. Phase 10 is the final release gate.
 
 Detailed policy and kickoff decisions: [Phase 0 record](docs/phase-0-kickoff.md). Product and engineering specifications: [prd.md](prd.md), [architecture.md](architecture.md), [rules.md](rules.md), [phases.md](phases.md).
@@ -37,7 +37,7 @@ Detailed policy and kickoff decisions: [Phase 0 record](docs/phase-0-kickoff.md)
 | 9     | P1 resilience                 | Complete; G9 full resilience passed            |
 | 10    | Release and rehearsal         | Complete; G10 release submission passed        |
 
-Codex is the integration owner. Responsibilities and dependencies are in [the task board](docs/task-board.md). The project is release-ready under the documented simulated-crypto limitations.
+Codex is the integration owner. Responsibilities and dependencies are in [the task board](docs/task-board.md). The project is release-ready under the limitations in docs/threat-model.md.
 
 ## Public frontend release
 
@@ -298,10 +298,19 @@ Branch `revamp/hallmark-redesign`, pull request [#1](https://github.com/rohitk98
 - One small fix: after a reload, a wallet whose last use committed shows "External action committed." instead of the empty-wallet prompt.
 - Checks observed: Hallmark sloplint against its before record went from 207 FAIL / 86 REFLEX to 0 FAIL / 0 REFLEX, keeping 5/5 links, 7/7 handlers and 22/22 test hooks. Hosted CI runs [47704031514](https://github.com/rohitk987/anonlimit/actions/runs/47704031514) (push) and 47704057448 (pull request) passed the full workflow, including `check:phase9`, the Compose stack, the boundary integration, the privacy audit and the Playwright rehearsals. Docker was not available locally, so the redesign was previewed through a local bundle with a stand-in API; the soak was not run.
 
+## Blind-signature tokens — 2026-12-07
+
+Branch `feat/blind-rsa-tokens`, stacked on `revamp/hallmark-redesign`. The simulated provider is gone.
+
+- `packages/crypto/src/holder/rsa-pbssa.ts` implements RSAPBSSA-SHA384-PSS-Randomized (blind, finalize, verify, metadata key derivation) and reproduces all four draft test vectors. `holder/tokens.ts` defines the token message, metadata, nullifier and P-256 possession proof. `provider/signer.ts` (server only) blind-signs with OpenSSL through `node:crypto` and refuses keys that are not 2048-bit safe-prime RSA. `provider/verify.ts` verifies with public parameters only.
+- Issuance is now two requests: `GET /v1/issuer/policies/:id/versions/:version` returns the issuer key, policy and active run; `POST /v1/issuer/credentials` takes exactly `maxUses` blinded messages and returns blind signatures. The client no longer sends a run ID. If the run changes between the two calls, the wallet refetches once.
+- The demo boundary probe signs one token under metadata `bound: "beyond"`; the verifier records `BOUND_EXCEEDED` only in demo mode and returns `PRESENTATION_REJECTED`.
+- `pnpm setup:env` now writes `secrets/issuer-private.jwk` and `secrets/issuer-public.json` and sets `OPAQUE_CRYPTO_PROVIDER=rsa-pbssa`. Existing local `.env` and `secrets/` from the simulated provider must be deleted and regenerated.
+- Checks observed locally: draft vectors 4/4 with OpenSSL cross-verification; `tests/contract/opaque-crypto-provider.test.ts` 13/13 and `tests/unit/protocol-contracts.test.ts` 34/34 through a local runner; crypto package typecheck clean. Hosted CI is the full check.
+
 ## Next step
 
-Merge PR #1 after review. A follow-up pull request replaces the simulated opaque provider with real
-partially blind RSA tokens. Future changes must rerun `pnpm check:release` and the privacy
+Merge PR #1, then the blind-signature token PR. Future changes must rerun `pnpm check:release` and the privacy
 audit. The concurrency soak remains opt-in and must not be run without a new user request. AI commentary
 requires an operator-supplied server key and model; no live paid model call has been made.
 
@@ -309,6 +318,7 @@ requires an operator-supplied server key and model; no live paid model call has 
 
 | Date       | Milestone                                       | Outcome                                  |
 | ---------- | ----------------------------------------------- | ---------------------------------------- |
+| 2026-12-07 | RSA partially blind signature tokens            | Stacked PR on the redesign               |
 | 2026-12-07 | Hallmark (Cobalt) frontend redesign             | CI full pipeline passed; PR #1 in review |
 | 2026-09-06 | Public frontend and documentation released      | Apple-inspired interface verified        |
 | 2026-09-06 | Phase 10 release and rehearsal completed        | G10 release submission passed            |

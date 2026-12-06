@@ -60,7 +60,7 @@ The Demo Lab uses real protocol requests and backend-derived evidence. Follow th
 3. Select **Simulate a lost response**, then **View article 2 of 3**. The action commits while the browser keeps an unknown outcome.
 4. Refresh the page if you want to demonstrate recovery, then select **Retry the same request**. The exact stored request recovers the original receipt with zero additional use or action.
 5. Select **View article 3 of 3** for the third accepted use.
-6. Select **Prove the fourth view is blocked**. The authenticated simulator probe must be rejected without changing the committed counts.
+6. Select **Prove the fourth view is blocked**. The verifier must refuse the issuer-marked token beyond the bound without changing the committed counts.
 7. Select **Run the privacy audit** and inspect the verifier evidence, safe event trace, invariant checks, and linkability matrix.
 
 The wallet card shows browser-local state from IndexedDB. The evidence panels show the server's authoritative, sanitized view. A full presentation script is in [demo-script.md](demo-script.md).
@@ -131,7 +131,7 @@ On Linux, the generated issuer files have private `0600` permissions. If the hos
 
 ```bash
 runtime_uid="$(docker run --rm --entrypoint id anonlimit-foundation:local -u)"
-sudo chown "$runtime_uid" secrets/issuer-simulator.key secrets/issuer-public.json
+sudo chown "$runtime_uid" secrets/issuer-private.jwk secrets/issuer-public.json
 docker compose up -d --no-build --wait --wait-timeout 120
 ```
 
