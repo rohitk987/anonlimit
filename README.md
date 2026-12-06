@@ -1,12 +1,12 @@
 # AnonLimit
 
-The Demo Lab includes automatic audit summaries and aggregate abuse signals, with optional AI explanations. See [automated insights](docs/automated-insights.md) for the data boundary, rules, API, and server configuration.
-
 **Limit the use. Leave the person unknown.**
 
-AnonLimit is a working bounded-use credential simulation. It issues one anonymous pass to a browser wallet, permits exactly three uses, recovers an exact retry without spending another use, and rejects a fourth use without storing a holder identity.
+AnonLimit issues one anonymous pass to a browser wallet, accepts exactly three uses, recovers a lost response without spending another use, and rejects a fourth, while the server stores no holder identity. A guided Demo Lab runs that scenario against the real stack and checks every claim against evidence the backend measures.
 
-The guided Demo Lab pairs that flow with backend-derived evidence: committed-use and action counts, a safe event trace, masked records, invariant checks, and a transient linkability audit. Its cryptography is deliberately simulated, so the project demonstrates protocol behavior, privacy-aware storage, idempotent recovery, and system boundaries rather than production anonymity.
+![The AnonLimit Demo Lab: the guided run drawn as traffic from the holder wallet to the verifier](docs/screenshots/demo-lab-hero.webp)
+
+The project is a full system rather than a mock-up: a React wallet, a Fastify verifier, a leased outbox worker, an independent action service and PostgreSQL, with contract, integration, concurrency, privacy and browser test suites in CI. Its cryptography is deliberately simulated; see [the security boundary](#security-boundary).
 
 The canonical repository is [github.com/rohitk987/anonlimit](https://github.com/rohitk987/anonlimit).
 
@@ -22,6 +22,25 @@ The canonical repository is [github.com/rohitk987/anonlimit](https://github.com/
 | Concurrent replay and worker failure | PostgreSQL uniqueness, leased outbox recovery, and stable action keys converge duplicate work on one effect.              |
 
 The limit belongs to one issued pass. A real deployment still needs an issuance policy that decides who may receive another pass.
+
+## How it works
+
+```mermaid
+flowchart LR
+  wallet["Browser wallet<br/>IndexedDB"] -- "issue, then present one hidden slot" --> api["API<br/>issuer and verifier"]
+  api -- "use, challenge, outbox item and safe event<br/>in one transaction" --> verifierdb[("PostgreSQL<br/>verifier schema")]
+  worker["Worker<br/>leased outbox"] -- "claims due work" --> verifierdb
+  worker -- "stable action key" --> action["Action Simulator<br/>private"]
+  action --> actiondb[("PostgreSQL<br/>action schema")]
+  api -- "evidence, events, audit" --> lab["Demo Lab"]
+  action -- "sanitized receipts" --> api
+```
+
+- **One commit consumes one use.** The verifier accepts a presentation, consumes its challenge and writes the outbox item and safe event in one transaction; PostgreSQL uniqueness, not a browser counter, enforces the bound.
+- **Retries are free by construction.** The wallet saves the exact request before sending it. An identical replay resolves to the original use and receipt with zero extra uses, actions or outbox rows; twenty concurrent copies of one presentation converge on a single effect.
+- **Effects happen once.** The worker leases outbox rows, survives crashes before and after delivery, and the Action Simulator deduplicates by a stable action key.
+- **Evidence is derived, not asserted.** Invariant checks run over sanitized database views and the action service's own receipts; a missing measurement reports `INCOMPLETE`, never a pass.
+- **Privacy is tested.** Strict schemas and logging allowlists keep proofs, nullifiers and holder data out of responses, events and logs, and a scanner checks rows, logs and the built browser bundle for leaked markers.
 
 ## Run locally
 
@@ -91,11 +110,13 @@ Remove-Item Env:GOLDEN_SOAK_RUNS
 
 Phase 10's recorded G10 evidence includes the full release gate, two browser rehearsals, the concurrent race and worker recovery matrix, a 10-run CI repetition, and a separate 100-of-100 final soak. See [docs/phase-10-release.md](docs/phase-10-release.md) for the exact record.
 
-## Original AnonLimit interface
+## Interface
 
-The public frontend uses an Apple-inspired visual language while remaining an original AnonLimit interface. Its custom brand mark, conceptual three-use pass, product copy, responsive page composition, wallet states, and evidence panels are implemented in the repository without Apple branding or interface assets.
+| The guided run                                                                                 | The evidence                                                                                                      |
+| ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| ![The lab: the next action, nine steps and the spent pass](docs/screenshots/demo-lab-run.webp) | ![The evidence: the verdict, measured counts, claims, trace and records](docs/screenshots/demo-lab-evidence.webp) |
 
-The visual system combines quiet system typography, generous spacing, monochrome surfaces, blue actions, and explicit semantic states. Keyboard navigation, visible focus, reduced-motion handling, live status text, and narrow-screen layouts are part of the design contract. See [docs/frontend-design.md](docs/frontend-design.md) before changing the public experience.
+The interface was redesigned with the [Hallmark](https://github.com/nutlope/hallmark) design skill on its Cobalt theme: hairline-ruled paper, keycap controls, one cobalt signal for the next required action, and the guided run drawn in the hero as an ASCII field of the protocol's own traffic. Fonts are self-hosted, so the page makes no third-party request. Keyboard paths, visible focus, reduced motion, live status text and phone layouts are part of the contract; see [docs/frontend-design.md](docs/frontend-design.md) before changing it. The screenshots come from the web app rendered against a local stand-in API whose evidence matches the browser rehearsal's final state.
 
 ## Workspace
 

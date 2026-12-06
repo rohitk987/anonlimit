@@ -1,98 +1,85 @@
 # AnonLimit frontend design
 
-The current interface is an original AnonLimit design. It uses an Apple-inspired visual language—quiet system typography, generous space, restrained color, rounded surfaces, and direct product copy—to make a technical privacy protocol feel understandable. The brand mark, conceptual pass, page composition, copy, and interaction design are custom AnonLimit work; the project does not bundle Apple fonts, branding, images, or interface assets.
+The interface is an original AnonLimit design built with the [Hallmark](https://github.com/nutlope/hallmark) design skill on its Cobalt theme: cool near-white paper ruled with hairlines, Familjen Grotesk heads over a body face cut from IBM Plex Sans, JetBrains Mono for machine values, keycap buttons and one cobalt signal. Every face is self-hosted, so the page makes no request to a third party while it demonstrates a privacy protocol.
 
 ## Design intent
 
-The page has two jobs. It first explains the product in plain language, then gives the visitor a working lab where every claim can be checked against live backend evidence. The opening is intentionally compact so an evaluator reaches the working controls quickly. The visual hierarchy should feel calm and editorial while protocol state stays explicit and testable.
+The page has two jobs. It first shows what an evaluation run looks like, then hands the visitor a working lab where every claim can be checked against live backend evidence. Protocol state stays explicit and testable; the design never decorates a fact it cannot show.
 
 Five principles guide the interface:
 
-1. **Lead with the promise.** “Limit the use. Leave the person unknown.” establishes the outcome before implementation details.
-2. **Reveal complexity in sequence.** The compact opening claim card, live next-action guide, browser wallet, verifier evidence, trace, records, invariants, audit, and assumptions move from concept to proof.
-3. **Keep authority visible.** Browser-local slots explain holder state; backend panels separately identify the authoritative verifier and Action Simulator evidence.
-4. **Say what happened.** Status text names acceptance, uncertainty, retry, receipt recovery, final failure, and rejection. Color supports that text but never replaces it.
-5. **State the boundary.** The assumptions panel and footer keep the simulated-cryptography limitation in the primary experience.
+1. **Show the run before explaining it.** The hero draws the guided run as traffic: each presentation leaves the holder wallet as loose glyphs and resolves at the verifier line. Steps the visitor has completed run dense; pending ones stay faint.
+2. **One signal.** Cobalt marks the next required action, the current step and focus. Nothing else competes with it.
+3. **Keep authority visible.** Browser-local slots explain holder state; the evidence band separately reports the verifier and the independent Action Simulator.
+4. **Say what happened.** Status text names acceptance, uncertainty, retry, receipt recovery, final failure and rejection. Each tone also has its own icon, so colour never carries meaning alone.
+5. **State the boundary.** The assumptions section and the footer keep the simulated-cryptography limitation in the primary experience.
 
 ## Page structure
 
-| Region                 | Purpose                                                                                                |
-| ---------------------- | ------------------------------------------------------------------------------------------------------ |
-| Global navigation      | Keeps AnonLimit identity and anchors to the Demo Lab, Evidence, and Assumptions sections.              |
-| Opening claim card     | Introduces the three-view scope and the three evaluator claims before the working surface.             |
-| Guided evaluation      | Presents the exact nine-step path, highlights the next required action, and explains each control.     |
-| Holder wallet          | Shows local IndexedDB state, remaining local slots, operation status, and the latest receipt.          |
-| Evidence workspace     | Renders sanitized counts, safe events, masked records, invariant results, and linkability comparisons. |
-| Assumptions and footer | Explain the simulated provider and the per-pass issuance boundary.                                     |
+| Region             | Purpose                                                                                             |
+| ------------------ | --------------------------------------------------------------------------------------------------- |
+| Bar                | The wordmark, anchors to the Demo Lab, Evidence and Assumptions, and the project note.              |
+| Hero               | The headline, one sentence, the guided run's first action, and the run drawn as a live field.       |
+| Three checks       | Bounded use, safe retry and privacy evidence, as a numbered list.                                   |
+| Lab                | The guide (next action, nine steps, the keys) beside the holder wallet (the pass and its state).    |
+| Evidence band      | Automatic analysis, the overall verdict, measured counts, claims, the trace, records and the audit. |
+| Boundary and close | What the demo does and does not claim, then the per-pass issuance statement on graphite.            |
 
-The primary implementation lives in [`apps/web/src/main.tsx`](../apps/web/src/main.tsx). Evidence-specific views live in [`apps/web/src/features/demo-lab/panels.tsx`](../apps/web/src/features/demo-lab/panels.tsx), and the visual system is defined in [`apps/web/src/style.css`](../apps/web/src/style.css).
+`apps/web/src/main.tsx` renders the page and owns all state; `features/landing/run-field.tsx` draws the hero field; `features/demo-lab/panels.tsx` and `insights-panel.tsx` render the evidence; `features/demo-lab/icons.tsx` is the one icon set. Styles live in `apps/web/src/styles/`: `tokens.css` (the theme and the shared scale), `base.css` (element defaults), `site.css` (the page) and `lab.css` (the lab and the evidence, at app scale).
 
 ## Visual foundations
 
-The UI uses a small semantic palette taken directly from the stylesheet:
+All colour and type go through the tokens in [`tokens.css`](../apps/web/src/styles/tokens.css), written in OKLCH.
 
-| Role                       | Value                 | Use                                                       |
-| -------------------------- | --------------------- | --------------------------------------------------------- |
-| Page surface               | `#f5f5f7`             | Hero background, subtle sections, quiet component fills.  |
-| Primary ink                | `#1d1d1f`             | Main headings, body emphasis, conceptual pass surface.    |
-| Secondary ink              | `#515154`             | Descriptions and supporting content.                      |
-| Muted ink / dark secondary | `#6e6e73` / `#a1a1a6` | Labels, captions, metadata, and text on dark surfaces.    |
-| Divider                    | `#d2d2d7`             | Panel borders and section rules.                          |
-| Action blue                | `#0066cc`             | Primary actions, links, navigation focus, trace emphasis. |
-| Success green              | `#248a3d` / `#34c759` | Passing results and completed wallet slots.               |
-| Attention amber            | `#b25000` / `#ff9f0a` | Incomplete evidence and unknown or retry states.          |
-| Rejection red              | `#d70015` / `#ff453a` | Destructive reset treatment and rejected protocol states. |
+| Role                    | Token                                                 | Use                                                                 |
+| ----------------------- | ----------------------------------------------------- | ------------------------------------------------------------------- |
+| Paper and its steps     | `--color-paper`, `--color-paper-2`, `-3`              | The page, the evidence band, spent pass slots.                      |
+| Ink                     | `--color-ink`, `--color-ink-2`, `--color-muted`       | Heads, body and labels.                                             |
+| Hairlines               | `--color-rule`, `--color-rule-2`                      | Every edge and row division.                                        |
+| Cobalt                  | `--color-accent` and its wash, edge and ink           | The next action, the current step, focus, completed run rows.       |
+| Graphite                | `--color-graphite` and its ink and muted              | The protocol state line, the trace, the footer.                     |
+| Field glyphs            | `--color-glyph-1` to `-4`, `--color-accent-deep`      | The hero field's density ramp.                                      |
+| Success, caution, error | `--color-success`, `--color-caution`, `--color-error` | Check results and protocol tones, always beside a word and an icon. |
 
-Typography uses the local system stack: `-apple-system`, BlinkMacSystemFont, `SF Pro Text`, `SF Pro Display`, `Helvetica Neue`, Arial, then `sans-serif`. These names select fonts already present on the visitor's device; the application downloads no font. Large headings use tight tracking and compact line height, while eyebrow labels use small uppercase text and wider tracking to organize dense evidence.
+Type: Familjen Grotesk 500 and 600 for heads, labels and buttons; AnonLimit Text (IBM Plex Sans, subset and renamed as its licence asks of a modified version) 400 and 500 for body copy; JetBrains Mono for digests, references, receipts and protocol states. Labels are sentence case and untracked. Machine values the protocol writes in capitals (`OUTCOME_UNKNOWN`, `UNLINKABLE`, the protocol state line) stay as written and are set in mono at 16px or larger.
 
-The content width is capped at 1200px. Major sections use generous vertical padding, panels use an 18px corner radius, and controls use a full pill radius. The opening claim card and wallet introduce dark surfaces at the two moments where the visitor should think about the credential as a private object.
+Inside the lab and the evidence the type scale steps at 1.2 from a 16px body; the section heads stay at page scale. Panels are cut on two opposite corners where the browser supports `corner-shape`, with an 8px radius elsewhere.
 
 ## Components and interaction
 
-- **Brand mark:** a custom inline SVG keeps the identity crisp without an external asset request.
-- **Opening claim card:** a compact dark card makes the bounded-use, safe-retry, and privacy claims visible without pushing the working surface below the first viewport.
-- **Primary and secondary actions:** filled blue buttons advance the core flow; supporting controls explain their effect in one sentence; the red outline reserves attention for reset.
-- **Next-action guide:** a live callout and nine-step route tell an evaluator what to press next and why a later action is disabled.
-- **Wallet slots:** numbered circles become green checkmarks as local slots complete. The accompanying text always reports the count.
-- **Protocol state:** a bordered text strip is the canonical interaction status. Neutral, acceptance, unknown, retry, and rejection tones pair with explicit copy.
-- **Evidence cards:** consistent white panels carry expected-versus-observed claims, metrics, a safe event trace, masked records, invariant results, and the transient linkability audit.
-- **Status results:** symbols and clear words such as `PASS`, `FAIL`, `NEEDS NEXT STEP`, or `NOT RUN YET` remain available when color cannot be perceived.
+- **Keys:** buttons are keycaps with a real bottom edge that lift 1px on hover and sink on press. Exactly one key is cobalt at any moment: the action the guide names next.
+- **Hero field:** a canvas of 8 by 16 cells, redrawn at 30 frames a second while visible, paused off screen and drawn once under reduced motion. The labelled rows beside it are real text in an ordered list.
+- **Next action and steps:** the callout and the nine-step grid tell an evaluator what to press and why a later key is disabled.
+- **Pass:** three keycap slots that sink and take a check as they are spent. The text beside them always states the count.
+- **Protocol state:** a graphite line in mono with one tone icon; it is the canonical interaction status that the browser tests read.
+- **Evidence:** a ruled report on the tinted band. Only the trace keeps a surface, on graphite, because it is machine output.
+- **Status results:** an icon and a word (`Pass`, `Fail`, `Needs next step`, `Not run yet`); the overall verdict shows the backend's own value.
 
-Buttons disable when their action would conflict with the current wallet state. An unresolved request blocks a new slot until the exact request is retried, and the fourth-use control becomes enabled only after all three local slots are complete. Demo-only controls disappear when demo mode is disabled.
+Keys disable when their action would conflict with the wallet state. An unresolved request blocks a new slot until the exact request is retried, and the fourth-use key enables only after all three local slots are spent. Demo-only keys disappear when demo mode is off.
 
 ## Responsive behavior
 
-The interface supports a 320px minimum viewport and avoids page-level horizontal overflow. Evidence tables may scroll within their own wrapper.
-
-- Above 1050px, the evidence metrics use six columns and the assumptions use four columns.
-- At 1050px and below, metrics reduce to three columns and assumptions to two.
-- At 760px and below, the hero actions stack, the control and wallet panels become one column, evidence panel pairs become one column, metrics and trace lanes use two columns, assumptions and the footer use one column, and the optional navigation note is hidden.
-
-The end-to-end rehearsal checks both the desktop layout and a 390×844 viewport for horizontal overflow.
+The interface supports a 320px minimum viewport with no page-level horizontal overflow. Under 60rem the hero, the lab and the evidence become one column; under 40rem the bar wraps its links onto a second line, the steps use two columns, and the record and audit tables restack each row as labelled lines so no column hides off-screen. The browser rehearsal checks a 390 by 844 viewport for overflow.
 
 ## Accessibility
 
 Preserve these behaviors when changing the frontend:
 
-- semantic landmarks, headings, ordered steps, tables, buttons, and links;
-- the “Skip to demo controls” keyboard link;
-- visible 3px focus outlines for interactive elements;
-- keyboard activation of the main workflow;
-- `aria-live` updates for operation and loading state;
-- text labels alongside every state color;
+- semantic landmarks, one heading level at a time, ordered steps, real tables with headers, buttons and links;
+- the "Skip to demo controls" link;
+- a 2px cobalt focus outline on every interactive element, shown instantly;
+- keyboard activation of the whole guided run;
+- `aria-live` updates for the next action, operation, insights and loading state, and a single `role="status"` region for the API connection;
+- a word and an icon beside every state colour;
 - disabled states that follow the protocol state machine; and
-- reduced-motion handling that removes smooth scrolling and effectively disables transitions.
+- reduced motion: no key travel, no spinner rotation, and a still field.
 
-Run `pnpm test:e2e` after changes to layout, control names, focus behavior, status copy, or responsive rules. Also test keyboard navigation and narrow layouts manually when introducing a new interactive component.
+Run `pnpm test:e2e` after changes to layout, control names, focus behavior, status copy or responsive rules.
 
 ## Privacy-aware presentation
 
-Frontend polish cannot weaken the protocol boundary. Keep credentials, opaque proofs, raw nullifiers, hidden slots, and exact retry bodies inside the browser wallet. Do not expose them in rendered evidence, URLs, analytics, logs, screenshots, or test attachments. Never present local slot counts as server truth; the evidence API and independent Action Simulator counts supply the authoritative result.
-
-The UI must continue to call the cryptography simulated and avoid claiming production anonymity. The limit applies to one issued pass, while issuance policy determines who can receive another pass.
+Frontend polish cannot weaken the protocol boundary. Keep credentials, opaque proofs, raw nullifiers, hidden slots and exact retry bodies inside the browser wallet. Do not expose them in rendered evidence, URLs, analytics, logs, screenshots or test attachments. Never present local slot counts as server truth; the evidence API and the independent Action Simulator supply the authoritative result. Fonts and icons ship with the app so the page reaches no third party.
 
 ## Extending the design
 
-Reuse the existing type scale, palette, radii, and spacing before adding a new visual primitive. New sections should have one clear purpose, use plain product language, and fit the concept-to-proof reading order. Favor HTML, CSS, and the established AnonLimit symbol system for small graphics so the public experience stays fast, inspectable, and visually coherent.
-
-Before submitting a visible change, verify the desktop and narrow layouts, keyboard focus order, reduced-motion behavior, loading and failure states, long receipt or digest strings, and the complete guided scenario in the [getting-started guide](getting-started.md).
+Reuse the tokens, the keys, the panel and the icon set before adding a visual primitive. The Hallmark stamp at the top of `site.css` and `lab.css` records the theme, the decisions and every copy change the redesign made; keep it accurate, and run Hallmark's `sloplint` against the running app after a visible change. Before submitting, verify the desktop and narrow layouts, keyboard focus order, reduced motion, loading and failure states, long receipt or digest strings, and the complete guided scenario in the [getting-started guide](getting-started.md).

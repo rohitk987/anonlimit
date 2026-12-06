@@ -62,7 +62,7 @@ for (const rehearsal of [1, 2]) {
     await expect(page.getByTestId("metric-committedUses")).toHaveText("0");
     await expect(page.getByTestId("metric-externalActions")).toHaveText("0");
     expect(databaseEvidence()).toMatchObject({ uses: 0, actions: 0, outbox: 0, receipts: [] });
-    await expect(page.getByText("02 / HOLDER WALLET · LOCAL ONLY")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Your browser’s private pass" })).toBeVisible();
     await expect(page.getByTestId("assumptions")).toBeVisible();
 
     // Drive issuance with a real keyboard focus and activation.
